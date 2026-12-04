@@ -7,133 +7,155 @@
       "key": "accent-border-card@src/styles.css",
       "rule": "accent-border-card",
       "file": "src/styles.css",
-      "severity": "P2"
+      "severity": "P2",
+      "scope": "file"
     },
     {
       "key": "eyebrow-caps@src/styles.css",
       "rule": "eyebrow-caps",
       "file": "src/styles.css",
-      "severity": "P2"
+      "severity": "P2",
+      "scope": "file"
     },
     {
       "key": "glass@src/styles.css",
       "rule": "glass",
       "file": "src/styles.css",
-      "severity": "P1"
+      "severity": "P1",
+      "scope": "file"
     },
     {
       "key": "heavy-image@docs/hero-banner.png",
       "rule": "heavy-image",
       "file": "docs/hero-banner.png",
-      "severity": "P2"
+      "severity": "P2",
+      "scope": "file"
     },
     {
       "key": "heavy-image@public/assets/shanghai-apartment-concept.png",
       "rule": "heavy-image",
       "file": "public/assets/shanghai-apartment-concept.png",
-      "severity": "P2"
+      "severity": "P2",
+      "scope": "file"
     },
     {
       "key": "html-lang@src/canvas/Spatial3D.tsx",
       "rule": "html-lang",
       "file": "src/canvas/Spatial3D.tsx",
-      "severity": "P1"
+      "severity": "P1",
+      "scope": "file"
     },
     {
       "key": "html-lang@src/canvas/SpatialFurniture.tsx",
       "rule": "html-lang",
       "file": "src/canvas/SpatialFurniture.tsx",
-      "severity": "P1"
+      "severity": "P1",
+      "scope": "file"
     },
     {
       "key": "index-key@src/canvas/DrawingSheet.tsx",
       "rule": "index-key",
       "file": "src/canvas/DrawingSheet.tsx",
-      "severity": "P1"
+      "severity": "P1",
+      "scope": "file"
     },
     {
       "key": "index-key@src/canvas/RenderGallery.tsx",
       "rule": "index-key",
       "file": "src/canvas/RenderGallery.tsx",
-      "severity": "P1"
+      "severity": "P1",
+      "scope": "file"
     },
     {
       "key": "index-key@src/components/GuideIllustration.tsx",
       "rule": "index-key",
       "file": "src/components/GuideIllustration.tsx",
-      "severity": "P1"
+      "severity": "P1",
+      "scope": "file"
     },
     {
       "key": "index-key@src/components/Inspector.tsx",
       "rule": "index-key",
       "file": "src/components/Inspector.tsx",
-      "severity": "P1"
+      "severity": "P1",
+      "scope": "file"
     },
     {
       "key": "index-key@src/components/TraceReview.tsx",
       "rule": "index-key",
       "file": "src/components/TraceReview.tsx",
-      "severity": "P1"
+      "severity": "P1",
+      "scope": "file"
     },
     {
       "key": "index-key@src/study/DrawingAnnotations.tsx",
       "rule": "index-key",
       "file": "src/study/DrawingAnnotations.tsx",
-      "severity": "P1"
+      "severity": "P1",
+      "scope": "file"
     },
     {
       "key": "index-key@src/study/SeasonalSheet.tsx",
       "rule": "index-key",
       "file": "src/study/SeasonalSheet.tsx",
-      "severity": "P1"
+      "severity": "P1",
+      "scope": "file"
     },
     {
       "key": "index-key@src/study/StudySheet.tsx",
       "rule": "index-key",
       "file": "src/study/StudySheet.tsx",
-      "severity": "P1"
+      "severity": "P1",
+      "scope": "file"
     },
     {
       "key": "radius-soup@src/styles.css",
       "rule": "radius-soup",
       "file": "src/styles.css",
-      "severity": "P2"
+      "severity": "P2",
+      "scope": "file"
     },
     {
       "key": "shadow-everything@src/design/studio.css",
       "rule": "shadow-everything",
       "file": "src/design/studio.css",
-      "severity": "P1"
+      "severity": "P1",
+      "scope": "file"
     },
     {
       "key": "shadow-everything@src/styles.css",
       "rule": "shadow-everything",
       "file": "src/styles.css",
-      "severity": "P1"
+      "severity": "P1",
+      "scope": "file"
     },
     {
       "key": "sparkle-ai@src/components/AssistantBar.tsx",
       "rule": "sparkle-ai",
       "file": "src/components/AssistantBar.tsx",
-      "severity": "P2"
+      "severity": "P2",
+      "scope": "file"
     },
     {
       "key": "sparkle-ai@src/components/FloatingToolbar.tsx",
       "rule": "sparkle-ai",
       "file": "src/components/FloatingToolbar.tsx",
-      "severity": "P2"
+      "severity": "P2",
+      "scope": "file"
     },
     {
       "key": "type-scale@src/styles.css",
       "rule": "type-scale",
       "file": "src/styles.css",
-      "severity": "P2"
+      "severity": "P2",
+      "scope": "file"
     },
     {
       "key": "z-index-guess@src/design/studio.css",
       "rule": "z-index-guess",
       "file": "src/design/studio.css",
-      "severity": "P1"
+      "severity": "P1",
+      "scope": "file"
     }
   ]
 }
