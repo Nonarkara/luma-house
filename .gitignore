@@ -26,3 +26,6 @@ worker-configuration.d.ts
 # The compressed, normalised output lives in public/furniture/models/.
 scripts/furniture-src/
 scripts/.furniture-work/
+
+# non-slop render screenshots
+non-slop-shots/
