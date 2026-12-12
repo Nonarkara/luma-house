@@ -1,10 +1,30 @@
 import { expect, test } from '@playwright/test'
 import { initialPlan } from '../src/plan'
-import { CHINA_PROJECT_KEY } from '../src/mockups/chinaApartment'
+import { CHINA_PROJECT_KEY, chinaApartmentPlan } from '../src/mockups/chinaApartment'
 import { encodePlanToHash } from '../src/sharePlan'
 import { clickAction, closeInspector } from './workspace'
 
 const title = 'A home, from the first line.'
+
+test('an edited legacy apartment survives studio startup and reloads', async ({ page, baseURL }) => {
+  const legacy = {
+    ...chinaApartmentPlan,
+    rooms: chinaApartmentPlan.rooms.map(room => room.id === 'bedroom' ? { ...room, name: 'Audit bedroom' } : room),
+    walls: [{ id: 'legacy-wall', x1: 8, y1: 12, x2: 15, y2: 12 }],
+    site: { w: 15, h: 11, unit: 1 },
+  }
+  const seed = new URL('./__seed-draft__', baseURL)
+  await page.route(seed.href, route => route.fulfill({ body: '<html></html>', contentType: 'text/html' }))
+  await page.goto(seed.href)
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: CHINA_PROJECT_KEY, value: legacy })
+  await page.goto('./?studio=1')
+  for (let visit = 0; visit < 3; visit += 1) {
+    await expect(page.getByRole('button', { name: /^Select Audit bedroom/ })).toBeVisible()
+    await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}'), CHINA_PROJECT_KEY))
+      .toMatchObject({ ...legacy, location: { name: 'Shanghai' } })
+    if (visit < 2) await page.reload()
+  }
+})
 
 test('illustrated guide fits one landscape view and reflows on phones', async ({ page }, info) => {
   const expensive: string[] = []

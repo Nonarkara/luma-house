@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { releaseDecision, stampFromHtml, stampMatches } from './release-gate.mjs'
 
 const sha = '6b9b2719c1de0f0a8f0a2b3c4d5e6f708192a3b4'
-const ready = { dirty: false, pushed: true, ciStatus: 'success', sha, builtSha: sha }
+const ready = { dirty: false, remoteSha: sha, ciStatus: 'success', sha, builtSha: sha }
 
 describe('the release gate', () => {
   it('lets a clean, pushed, green commit through', () => {
@@ -17,12 +17,12 @@ describe('the release gate', () => {
     expect(decision.blockers.join(' ')).toContain('uncommitted')
   })
 
-  it('refuses a commit that is not on the remote', () => {
+  it.each([null, 'f'.repeat(40)])('refuses missing or mismatched remote main (%s)', (remoteSha) => {
     // The CI run that passed was for a different commit, so the gate says
     // nothing about this one.
-    const decision = releaseDecision({ ...ready, pushed: false })
+    const decision = releaseDecision({ ...ready, remoteSha })
     expect(decision.ok).toBe(false)
-    expect(decision.blockers.join(' ')).toContain('not on the remote')
+    expect(decision.blockers.join(' ')).toContain('current remote main')
   })
 
   it('refuses a failed, cancelled, unfinished or missing CI run', () => {
@@ -34,14 +34,14 @@ describe('the release gate', () => {
   })
 
   it('names every blocker at once, so one run tells the whole story', () => {
-    const decision = releaseDecision({ ...ready, dirty: true, pushed: false, ciStatus: 'failure' })
+    const decision = releaseDecision({ ...ready, dirty: true, remoteSha: null, ciStatus: 'failure' })
     expect(decision.blockers).toHaveLength(3)
   })
 
   it.each([null, undefined, '', sha.slice(0, 7), sha.slice(0, 39) + '5'])('refuses a missing, shortened or stale build stamp (%s)', (builtSha) => {
     const decision = releaseDecision({ ...ready, builtSha })
     expect(decision.ok).toBe(false)
-    expect(decision.blockers.join(' ')).toContain('dist/index.html')
+    expect(decision.blockers.join(' ')).toContain('index.html')
   })
 })
 
@@ -58,10 +58,12 @@ describe('the commit stamp', () => {
     expect(stampFromHtml(undefined)).toBeNull()
   })
 
-  it('accepts the same commit, in full or in short form', () => {
+  it('requires both stamps to match in full', () => {
     const sha = '6b9b2719c1de0f0a8f0a2b3c4d5e6f708192a3b4'
     expect(stampMatches(html(sha), sha)).toBe(true)
-    expect(stampMatches(html(sha), sha.slice(0, 7))).toBe(true)
+    expect(stampMatches(html(sha), sha.slice(0, 7))).toBe(false)
+    expect(stampMatches(html(sha.slice(0, 7)), sha)).toBe(false)
+    expect(stampMatches(html(sha.slice(0, -1) + '0'), sha)).toBe(false)
   })
 
   it('refuses a page serving a different commit', () => {

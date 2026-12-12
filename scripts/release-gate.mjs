@@ -1,33 +1,10 @@
 #!/usr/bin/env node
-/**
- * The release gate.
- *
- * `npm run deploy:pages` publishes to the public internet. The questions it
- * asks are the ones a reader of the site is owed an answer to:
- *
- *   1. check-clean — is this the code that was reviewed? An uncommitted tree
- *      or an unpushed commit means the site is serving something nobody has
- *      seen, and the CI run that passed was for a different commit.
- *   2. gates — has that code passed? The CI workflow runs lint, the unit
- *      suite, the worker's own checks and the browser suite. A red run means
- *      the site would be serving a build that failed its own gate.
- *   3. deploy — publish.
- *   4. stamp — the deployed page records the commit it came from, so "which
- *      code is live?" is answered by the site and not by a bundle hash.
- *   5. verify — the public domain is serving that commit. Otherwise the
- *      deploy is a claim, not a fact.
- *
- * Every step that fails exits non-zero. The only way past a failed gate is
- * `--skip-ci`, and it says so on the console, in the record and in the exit
- * code's message.
- *
- * The decisions live in plain functions so they can be tested without a
- * network, a git remote or a deploy.
- */
+// Deploy the tested Pages artifact for the current main commit to Cloudflare.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { dirname, resolve } from 'node:path'
-import { readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const WORKFLOW = 'deploy.yml'
@@ -38,22 +15,22 @@ const VERIFY_TIMEOUT_MS = Number(process.env.DESIGNON_VERIFY_TIMEOUT_MS ?? 120_0
 /**
  * Whether a release may go ahead.
  *
- * @param {{ dirty: boolean, pushed: boolean, ciStatus: string | null, sha: string, builtSha: string | null }} state
+ * @param {{ dirty: boolean, remoteSha: string | null, ciStatus: string | null, sha: string, builtSha: string | null }} state
  *   `dirty` — the working tree has changes that are not committed.
- *   `pushed` — HEAD is on the remote branch.
+ *   `remoteSha` — the current commit on remote main.
  *   `ciStatus` — the CI run for HEAD: 'success', 'failure', 'queued',
  *   'in_progress', 'cancelled', or null when there is no run for it.
  */
-export function releaseDecision({ dirty, pushed, ciStatus, sha, builtSha }) {
+export function releaseDecision({ dirty, remoteSha, ciStatus, sha, builtSha }) {
   const blockers = []
   if (dirty) blockers.push('the working tree has uncommitted changes')
-  if (!pushed) blockers.push('HEAD is not on the remote, so the commit that passed CI is not this one')
+  if (!remoteSha || remoteSha !== sha) blockers.push('HEAD differs from the current remote main')
   if (ciStatus === null) blockers.push('no CI run found for HEAD — push it and wait for the gate')
   else if (ciStatus === 'failure') blockers.push('the CI run for HEAD failed')
   else if (ciStatus === 'cancelled') blockers.push('the CI run for HEAD was cancelled')
   else if (ciStatus !== 'success') blockers.push(`the CI run for HEAD is ${ciStatus}, not finished`)
   if (!sha || !/^[0-9a-f]{40}$/.test(sha) || builtSha !== sha) {
-    blockers.push('dist/index.html does not carry the full HEAD commit — build it or install the exact CI artifact before uploading')
+    blockers.push('The CI artifact index.html does not carry the full HEAD commit')
   }
   return { ok: blockers.length === 0, blockers }
 }
@@ -66,37 +43,27 @@ export function stampFromHtml(html) {
 
 /** Whether a served page carries the commit we deployed. */
 export function stampMatches(html, expected) {
-  const found = stampFromHtml(html)
-  if (!found || !expected) return false
-  const short = expected.slice(0, 7)
-  return found === expected || found.startsWith(short) || short.startsWith(found)
+  return /^[0-9a-f]{40}$/.test(expected ?? '') && stampFromHtml(html) === expected
 }
 
 function git(...args) {
-  return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim()
+  return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', timeout: 30_000 }).trim()
 }
 
-function gitSucceeds(...args) {
-  const result = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' })
-  return result.status === 0
+function remoteMain() {
+  return git('ls-remote', '--exit-code', 'origin', 'refs/heads/main').split(/\s+/)[0]
 }
 
-function ciStatusFor(sha) {
-  let runs
-  try {
-    runs = JSON.parse(execFileSync('gh', ['run', 'list', '--workflow', WORKFLOW, '--commit', sha, '--json', 'status,conclusion', '--limit', '5'], { cwd: ROOT, encoding: 'utf8' }))
-  } catch (error) {
-    console.error(`  could not read the CI runs: ${error.message.split('\n')[0]}`)
-    return null
-  }
-  if (!Array.isArray(runs) || runs.length === 0) return null
-  const latest = runs[0]
-  if (latest.status !== 'completed') return latest.status
-  return latest.conclusion ?? latest.status
+function latestPushRun(sha) {
+  const runs = JSON.parse(execFileSync('gh', ['run', 'list', '--workflow', WORKFLOW,
+    '--commit', sha, '--branch', 'main', '--event', 'push',
+    '--json', 'databaseId,headSha,headBranch,event,status,conclusion', '--limit', '5'],
+  { cwd: ROOT, encoding: 'utf8', timeout: 30_000 }))
+  return runs.find(run => run.headSha === sha && run.headBranch === 'main' && run.event === 'push')
 }
 
 function fetchHtml(url) {
-  const result = spawnSync('curl', ['-sS', '--max-time', '20', url], { encoding: 'utf8' })
+  const result = spawnSync('curl', ['-fsS', '--max-time', '20', url], { encoding: 'utf8' })
   if (result.status !== 0) return null
   return result.stdout
 }
@@ -114,48 +81,35 @@ async function waitForStamp(expected) {
 }
 
 async function main() {
-  const args = process.argv.slice(2)
-  const skipCi = args.includes('--skip-ci')
-  const skipVerify = args.includes('--skip-verify')
-
+  if (process.argv.length > 2) throw new Error('The release gate takes no arguments.')
   const sha = git('rev-parse', 'HEAD')
   const dirty = git('status', '--porcelain').length > 0
-  const pushed = gitSucceeds('merge-base', '--is-ancestor', 'HEAD', 'origin/main')
-  let builtSha = null
-  try { builtSha = stampFromHtml(readFileSync(resolve(ROOT, 'dist/index.html'), 'utf8')) }
-  catch (error) { console.error(`  could not read the built page: ${error.code ?? 'unknown error'}`) }
-  const ciStatus = skipCi ? 'skipped' : ciStatusFor(sha)
+  const remoteSha = remoteMain()
+  const run = latestPushRun(sha)
+  const ciStatus = run ? run.status === 'completed' ? run.conclusion : run.status : null
 
-  console.log('release gate')
-  console.log(`  commit  ${sha}`)
-  console.log(`  tree    ${dirty ? 'dirty' : 'clean'}`)
-  console.log(`  remote  ${pushed ? 'HEAD is on origin/main' : 'HEAD is NOT on origin/main'}`)
-  console.log(`  ci      ${skipCi ? 'SKIPPED by --skip-ci' : (ciStatus ?? 'unknown')}`)
-  console.log(`  build   ${builtSha ?? 'missing stamp'}`)
-
-  const decision = releaseDecision({ dirty, pushed, ciStatus: skipCi ? 'success' : ciStatus, sha, builtSha })
-  if (!decision.ok) {
-    console.error('\nrefusing to deploy:')
-    for (const blocker of decision.blockers) console.error(`  - ${blocker}`)
-    if (!skipCi && ciStatus !== 'success') {
-      console.error('\nwait for the CI run to finish, or pass --skip-ci and take the blame in the record.')
-    }
-    process.exit(1)
-  }
-  if (skipCi) {
-    console.log('\n!! CI VERIFICATION SKIPPED — this release has not been proven by the gate.')
+  if (dirty || remoteSha !== sha || ciStatus !== 'success') {
+    throw new Error(releaseDecision({ dirty, remoteSha, ciStatus, sha, builtSha: sha }).blockers.join('\n'))
   }
 
-  console.log('\ndeploying…')
-  const deploy = spawnSync(WRANGLER, ['pages', 'deploy', 'dist', '--project-name=luma-house', '--branch=main'], { cwd: ROOT, stdio: 'inherit' })
-  if (deploy.status !== 0) {
-    console.error('\nthe deploy command failed — nothing was published by this script.')
-    process.exit(1)
-  }
+  const download = mkdtempSync(join(tmpdir(), 'designon-artifact-'))
+  try {
+    execFileSync('gh', ['run', 'download', String(run.databaseId), '--name', 'github-pages', '--dir', download],
+      { cwd: ROOT, stdio: 'inherit', timeout: 120_000 })
+    const artifact = join(download, 'site')
+    mkdirSync(artifact)
+    execFileSync('tar', ['-xf', join(download, 'artifact.tar'), '-C', artifact], { stdio: 'inherit' })
+    const builtSha = stampFromHtml(readFileSync(join(artifact, 'index.html'), 'utf8'))
+    const decision = releaseDecision({ dirty: git('status', '--porcelain').length > 0,
+      remoteSha: remoteMain(), ciStatus, sha, builtSha })
+    if (!decision.ok) throw new Error(decision.blockers.join('\n'))
 
-  if (skipVerify) {
-    console.log('\n!! VERIFICATION SKIPPED — nobody has checked that the site is serving this commit.')
-    process.exit(0)
+    console.log(`Deploying artifact from run ${run.databaseId} at ${sha}`)
+    const deploy = spawnSync(WRANGLER, ['pages', 'deploy', artifact, '--project-name=luma-house', '--branch=main',
+      `--commit-hash=${sha}`], { cwd: ROOT, stdio: 'inherit' })
+    if (deploy.status !== 0) throw new Error('Cloudflare Pages upload failed.')
+  } finally {
+    rmSync(download, { recursive: true, force: true })
   }
 
   console.log(`\nverifying ${PRODUCTION} serves ${sha.slice(0, 7)}…`)

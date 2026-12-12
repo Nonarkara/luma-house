@@ -171,7 +171,6 @@ function readSavedPlan(): PlanState {
     const saved = localStorage.getItem(CHINA_PROJECT_KEY)
     if (!saved) return blankPlan()
     const next = sanitizePlan(JSON.parse(saved)) ?? blankPlan()
-    if (isAuthoredChinaApartment(next) && !next.location && !next.studyScenes?.length && !next.comparison) return blankPlan()
     return { ...next, location: next.location ?? starterLocations[0] }
   } catch {
     return blankPlan()

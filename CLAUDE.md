@@ -17,7 +17,7 @@ are all still `luma-house` for deployment inertia. Do not "fix" the mismatch.
 - `npm run lint` — ESLint
 - `npm run build` — `tsc -b` then the production bundle
 - `npm run preview` — serve the built bundle
-- `npm run deploy:pages` — build then push to Cloudflare Pages
+- `npm run deploy:pages` — publish the tested GitHub Pages artifact to Cloudflare Pages
 
 The worker has its own toolchain:
 
