@@ -23,7 +23,7 @@ export function rescuedPlan(): { name: string; body: string } | null {
  * says so and offers the file back rather than losing it.
  */
 export class AppErrorBoundary extends React.Component<
-  { children: React.ReactNode },
+  { children: React.ReactNode; fallback?: React.ReactNode },
   { failed: boolean }
 > {
   state: { failed: boolean } = { failed: false }
@@ -39,6 +39,7 @@ export class AppErrorBoundary extends React.Component<
 
   render() {
     if (!this.state.failed) return this.props.children
+    if (this.props.fallback) return this.props.fallback
     const file = rescuedPlan()
     return (
       <div className="app-failed">

@@ -37,6 +37,20 @@ export function citySunPosition(location: ProjectLocation, day: number, hour: nu
   return getPosition(localDate(location, day, hour, year), location.latitude, location.longitude)
 }
 
+/** Sample elapsed time between consecutive local midnights, including DST. */
+export function citySunDay(location: ProjectLocation, day: number, year?: number) {
+  const start = localDate(location, day, 0, year).getTime()
+  const end = localDate(location, day + 1, 0, year).getTime()
+  const samples = []
+  for (let instant = start; instant < end; instant += 15 * 60_000) {
+    const minutes = Math.min(15, (end - instant) / 60_000)
+    const date = new Date(instant + minutes * 30_000)
+    const hour = new Date(zoneParts(date, location.timezone)).getUTCHours()
+    samples.push({ ...getPosition(date, location.latitude, location.longitude), hour, minutes })
+  }
+  return samples
+}
+
 export function citySunTimes(location: ProjectLocation, day: number, year?: number) {
   const noon = localDate(location, day, 12, year)
   const offset = (zoneParts(noon, location.timezone) - noon.getTime()) / 60000

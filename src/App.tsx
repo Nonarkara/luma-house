@@ -10,6 +10,7 @@ import { ThemePicker } from './components/ThemePicker'
 import { traceSiteFromImage } from './concept/reviewTrace'
 import { LayoutPresetDialog } from './components/LayoutPresetDialog'
 import { TraceReview, type PendingTrace } from './components/TraceReview'
+import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { updateOpeningDimensions } from './openingGeometry'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { AppWindow, Armchair, Check, Columns2, DoorOpen, Eraser, ImagePlus, MapPin, MousePointer2, Pencil, Redo2, RotateCcw, RotateCw, Ruler, Scissors, Sun, Trash2, Undo2 } from 'lucide-react'
@@ -348,8 +349,8 @@ function App() {
   const furnitureConflicts = useMemo(() => furnitureDoorConflicts(plan.furniture, plan.openings, site), [plan.furniture, plan.openings, site])
   const furnitureItem = useMemo(() => plan.furniture.find((item) => item.id === selectedFurniture), [plan.furniture, selectedFurniture])
   const climateResult = useMemo<AnalysisResult>(
-    () => analyze({ plan, location: projectLocation }),
-    [plan, projectLocation],
+    () => analyze({ plan, location: projectLocation, day, year: studyYear }),
+    [plan, projectLocation, day, studyYear],
   )
   const codeIssues = useMemo(() => checkPlan(plan), [plan])
   const energySimulation = useMemo(() => simulateEnergy(plan, projectLocation.latitude), [plan, projectLocation])
@@ -1564,6 +1565,13 @@ function App() {
   )
 
   const localSpatialView = (footer?: ReactNode, chrome: 'studio' | 'picture' = 'studio') => (
+    <AppErrorBoundary fallback={<div className="spatial-load-recovery">
+      <p role="status">The local model could not open. You can keep editing in Plan.</p>
+      <button type="button" className="button secondary" onClick={() => {
+        if (view === 'plan') setSplitWith3D(false)
+        else setView('plan')
+      }}>{view === 'plan' ? 'Close model' : 'Return to Plan'}</button>
+    </div>}>
     <Suspense fallback={<div className="spatial-note">Loading 3D…</div>}>
       <Spatial3D
         chrome={chrome}
@@ -1620,6 +1628,7 @@ function App() {
         windSpeed={windSpeed}
       />
     </Suspense>
+    </AppErrorBoundary>
   )
 
   return (
@@ -2169,7 +2178,10 @@ function App() {
         />
       )}
 
-      {roomOptionsOpen && <Suspense fallback={<div role="status" className="toast toast-modal">Loading room options…</div>}><RoomOptionsDialog
+      {roomOptionsOpen && <AppErrorBoundary fallback={<div className="toast toast-modal room-options-recovery">
+        <span role="status">Room options could not open. You can keep editing the drawing.</span>
+        <button type="button" className="button secondary" onClick={() => setRoomOptionsOpen(false)}>Dismiss</button>
+      </div>}><Suspense fallback={<div role="status" className="toast toast-modal">Loading room options…</div>}><RoomOptionsDialog
         plan={plan}
         theme={theme}
         sunAzimuth={sun.azimuth}
@@ -2184,7 +2196,7 @@ function App() {
           setRoomOptionsOpen(false)
           setToast(`${option.title} applied — Undo restores the previous arrangement. Open Spatial for sun and shadows.`)
         }}
-      /></Suspense>}
+      /></Suspense></AppErrorBoundary>}
 
     </div>
   )

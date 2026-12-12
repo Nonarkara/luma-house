@@ -72,7 +72,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
       })}
 
       {onAddRoom && <button type="button" className="toolbar-pill-btn" onClick={onAddRoom} aria-label="Add room" title="Add room"><Plus className="toolbar-pill-icon" /><span className="toolbar-pill-label">Room</span></button>}
-      {onFurniture && <button type="button" className={`toolbar-pill-btn ${furnitureOpen ? 'is-active' : ''}`} onClick={onFurniture} aria-label="Add furniture" aria-pressed={furnitureOpen} title="Add furniture"><Armchair className="toolbar-pill-icon" /><span className="toolbar-pill-label">Furniture</span></button>}
+      {onFurniture && <button type="button" className={`toolbar-pill-btn ${furnitureOpen ? 'is-active' : ''}`} onClick={onFurniture} aria-label="Add furniture" aria-pressed={furnitureOpen} title="Add furniture"><Armchair className="toolbar-pill-icon" /><span className="toolbar-pill-label"><span className="is-wide">Furniture</span><span className="is-narrow">Furnish</span></span></button>}
       <span className="toolbar-divider" aria-hidden="true" />
 
       <button

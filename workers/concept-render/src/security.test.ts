@@ -94,7 +94,7 @@ describe('AI disabled at the source', () => {
   // When the model var is empty we want the user to get a fast, clear 503 —
   // not a 60-second wait followed by a 404 from upstream. Local rendering,
   // study sheets and the manual underlay still work.
-  const envDisabled = { GEMINI_API_KEY: 'k', TRACE_MODEL: '', GEMINI_MODEL: '' } as never
+  const envDisabled = { TRACE_MODEL: '', GEMINI_MODEL: '' } as never
   it('returns 503 on /trace when TRACE_MODEL is empty', async () => {
     const res = await worker.fetch(post('/trace'), envDisabled)
     expect(res.status).toBe(503)

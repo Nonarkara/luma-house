@@ -341,51 +341,60 @@ test.describe('the chrome of the plan view', () => {
     }
   })
 
-  test('the field dimensions sit on the paper, not outside it', async ({ page }) => {
-    // The field dimensions are the sheet's own annotations: they hang below
-    // the sheet's bottom edge and beside its right edge. At the building-fit
-    // zoom the sheet's edges are off-screen, so they are off-screen with them.
-    // When the whole sheet IS in view they must be inside the drawing area —
-    // not hanging in the frame's empty column beside it, which is what
-    // §10.1 of the shippability audit recorded.
-    for (const [width, height] of [[1440, 900], [1024, 800], [390, 844]] as const) {
+  test('field dimensions stay visible at every whole-sheet zoom', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const [width, height, enlarged] of [[1440, 900, false], [1024, 900, false], [1024, 800, false], [390, 844, false], [390, 844, true]] as const) {
       await page.setViewportSize({ width, height })
       await openStudio(page)
+      if (enlarged) await page.addStyleTag({ content: '.plan-viewport { --font-note: 24px; }' })
       const zoomOut = page.getByRole('button', { name: 'Zoom out' })
-      for (let step = 0; step < 14 && !(await zoomOut.isDisabled()); step += 1) {
-        await zoomOut.click()
-        await page.waitForTimeout(220)
-      }
-      await page.waitForTimeout(400)
-      const boxes = await page.evaluate(() => {
-        const round = (n: number) => Math.round(n * 100) / 100
-        const viewport = document.querySelector('.plan-viewport')!.getBoundingClientRect()
-        const number = (selector: string) => {
-          const el = document.querySelector(`${selector} span`)
-          if (!el) return null
-          const rect = el.getBoundingClientRect()
-          return {
-            text: (el.textContent ?? '').trim(),
-            left: round(rect.left), right: round(rect.right), top: round(rect.top), bottom: round(rect.bottom),
-            inside: rect.left >= viewport.left - 0.5 && rect.right <= viewport.right + 0.5 && rect.top >= viewport.top - 0.5 && rect.bottom <= viewport.bottom + 0.5,
+      let intermediate = 0
+      for (let step = 0; step <= 14; step += 1) {
+        const last = await zoomOut.isDisabled()
+        const fit = await page.evaluate(() => {
+          const viewport = document.querySelector('.plan-viewport')!.getBoundingClientRect()
+          const inside = (element: Element) => {
+            const rect = element.getBoundingClientRect()
+            return rect.left >= viewport.left - 0.5 && rect.right <= viewport.right + 0.5 &&
+              rect.top >= viewport.top - 0.5 && rect.bottom <= viewport.bottom + 0.5
           }
+          return {
+            sheet: inside(document.querySelector('.plan-canvas')!),
+            labels: Array.from(document.querySelectorAll('.dimension span')).map(node => ({ text: node.textContent, fits: inside(node) })),
+          }
+        })
+        if (fit.sheet || last) {
+          expect(fit.sheet).toBe(true)
+          expect(fit.labels.map(label => label.text)).toEqual(['14,000', '10,000'])
+          expect(fit.labels.filter(label => !label.fits), `clipped at ${width}×${height}, step ${step}`).toEqual([])
+          if (!last) intermediate += 1
         }
-        return {
-          viewport: { left: round(viewport.left), right: round(viewport.right), top: round(viewport.top), bottom: round(viewport.bottom) },
-          x: number('.dimension-x'),
-          y: number('.dimension-y'),
-          scaleChip: (document.querySelector('.scale-chip')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
-          scaleLabels: document.querySelectorAll('.scale-label').length,
-        }
-      })
-      expect(boxes.x, `the width dimension is drawn at ${width}px`).not.toBeNull()
-      expect(boxes.y, `the depth dimension is drawn at ${width}px`).not.toBeNull()
-      expect(boxes.x!.inside, `the width dimension is inside the drawing at ${width}px`).toBe(true)
-      expect(boxes.y!.inside, `the depth dimension is inside the drawing at ${width}px`).toBe(true)
-      // The scale statement is on the sheet once, in the chip that is always
-      // on screen — the duplicate that hung below the drawing is gone.
-      expect(boxes.scaleChip, `the chip states the site scale at ${width}px`).toContain('m')
-      expect(boxes.scaleLabels, `no second scale label hangs off the sheet at ${width}px`).toBe(0)
+        if (last) break
+        await zoomOut.click()
+        await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+      }
+      expect(intermediate, `the fixture reaches intermediate whole-sheet zoom at ${width}×${height}`).toBeGreaterThan(0)
+      await expect(page.locator('.scale-chip')).toContainText('m')
+      await expect(page.locator('.scale-label')).toHaveCount(0)
+    }
+  })
+
+  test('plan controls fit at 320px and the phone scale band stays compact', async ({ page }) => {
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      await openStudio(page)
+      const layout = await page.evaluate(() => ({
+        viewport: window.innerWidth,
+        chrome: document.querySelector('.topbar')!.getBoundingClientRect().right,
+        drawing: document.querySelector('.plan-viewport')!.getBoundingClientRect().right,
+        history: document.querySelector('.dock-history')!.getBoundingClientRect().right,
+        band: document.querySelector('.scale-chip')!.getBoundingClientRect().height,
+      }))
+      expect(layout.chrome).toBeLessThanOrEqual(layout.viewport + 0.5)
+      expect(layout.drawing).toBeLessThanOrEqual(layout.viewport + 0.5)
+      expect(layout.history).toBeLessThanOrEqual(layout.viewport + 0.5)
+      if (width === 390) expect(layout.band).toBeLessThanOrEqual(52)
+      await page.getByRole('button', { name: 'Calibrate', exact: true }).click()
     }
   })
 

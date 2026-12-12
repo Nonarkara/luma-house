@@ -22,46 +22,51 @@
  * register it correctly without a second copy.
  */
 
-const VERSION = 'v1'
-const CACHE = `designon-shell-${VERSION}`
+// Vite fills these constants using the committed build's dependency graph.
+const VERSION = 'dev'
+const CORE_ASSETS = []
+const BUILD_SHA = ''
+const ENTRY = ''
 
-/** The directory this worker lives in — "/" in production, "/luma-house/" on the mirror. */
+/** The directory this worker lives in, also its deployment's cache namespace. */
 const ROOT = new URL('./', self.location.href)
+const PREFIX = `designon-shell-${ROOT.pathname}:`
+const CACHE = PREFIX + VERSION
 
-/** Paths, relative to ROOT, whose files are cached and served from cache. */
+/** Paths, relative to ROOT, served through the worker. */
 const CACHED_PATHS = ['assets/', 'brand/']
 
 self.addEventListener('install', event => {
-  event.waitUntil(
-    (async () => {
-      const cache = await caches.open(CACHE)
-      try {
-        const shell = await fetch(ROOT.href, { cache: 'reload' })
-        if (shell && shell.ok) {
-          await cache.put(ROOT.href, shell.clone())
-          await precacheFromDocument(cache, shell)
-        }
-      } catch {
-        // No network at install time. The shell fills in on the first
-        // successful navigation instead.
+  event.waitUntil((async () => {
+    if (!ENTRY || !CORE_ASSETS.length) throw new Error('No built offline asset list.')
+    const cache = await caches.open(CACHE)
+    try {
+      const shell = await fetch(ROOT.href, { cache: 'reload' })
+      const html = await shell.clone().text()
+      if (!shell.ok || !html.includes(`src="./${ENTRY}"`) ||
+          (BUILD_SHA && !html.includes(`name="designon-build" content="${BUILD_SHA}"`))) {
+        throw new Error('The deployed shell does not match this worker.')
       }
+      // addAll writes the required responses together. The old worker remains
+      // in control if any response is missing or the download is interrupted.
+      await cache.addAll(CORE_ASSETS.map(path => new Request(new URL(path, ROOT), { cache: 'reload' })))
+      await cache.put(ROOT.href, shell)
       await self.skipWaiting()
-    })(),
-  )
+    } catch (error) {
+      await caches.delete(CACHE)
+      throw error
+    }
+  })())
 })
 
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    (async () => {
-      const names = await caches.keys()
-      await Promise.all(
-        names
-          .filter(name => name.startsWith('designon-shell-') && name !== CACHE)
-          .map(name => caches.delete(name)),
-      )
-      await self.clients.claim()
-    })(),
-  )
+  event.waitUntil((async () => {
+    const previous = (await caches.keys()).filter(name => name.startsWith(PREFIX) && name !== CACHE)
+    // Keep one previous generation for existing tabs and content-hashed URLs.
+    await Promise.all(previous.slice(0, -1).map(name => caches.delete(name)))
+    await caches.delete('designon-shell-v1')
+    await self.clients.claim()
+  })())
 })
 
 self.addEventListener('fetch', event => {
@@ -88,6 +93,14 @@ self.addEventListener('fetch', event => {
       // and the application then loads with no code at all.
       const cached = await cache.match(url.href, { ignoreVary: true })
       if (cached) return cached
+      // An open tab may still need a lazy chunk from the preceding build.
+      if (url.pathname.startsWith(new URL('assets/', ROOT).pathname)) {
+        const previous = (await caches.keys()).filter(name => name.startsWith(PREFIX) && name !== CACHE)
+        for (const name of previous.reverse()) {
+          const asset = await (await caches.open(name)).match(url.href, { ignoreVary: true })
+          if (asset) return asset
+        }
+      }
       const response = await fetch(request)
       if (response && response.ok) await cache.put(url.href, response.clone())
       return response
@@ -103,12 +116,9 @@ self.addEventListener('fetch', event => {
  */
 async function navigation(request) {
   try {
-    const response = await fetch(request)
-    if (response && response.ok) {
-      const cache = await caches.open(CACHE)
-      await cache.put(ROOT.href, response.clone())
-    }
-    return response
+    // Do not replace a complete cached build with the HTML of an update
+    // whose assets have not yet finished downloading.
+    return await fetch(request)
   } catch {
     const cache = await caches.open(CACHE)
     const shell = await cache.match(ROOT.href)
@@ -131,41 +141,4 @@ function isCachedPath(url) {
   if (!url.pathname.startsWith(ROOT.pathname)) return false
   const relative = url.pathname.slice(ROOT.pathname.length)
   return CACHED_PATHS.some(prefix => relative.startsWith(prefix))
-}
-
-/**
- * Pull the build into the cache at install time: the scripts and styles the
- * document names, then the fonts those styles name. The application is
- * therefore complete offline after a single visit, not after a second one.
- */
-async function precacheFromDocument(cache, response) {
-  const html = await response.text()
-  const references = new Set()
-
-  for (const match of html.matchAll(/(?:src|href)\s*=\s*["']([^"']+)["']/g)) {
-    const value = match[1]
-    if (!value || value.startsWith('#') || value.startsWith('data:')) continue
-    if (/^(?:https?:)?\/\//.test(value)) continue
-    references.add(new URL(value, ROOT.href).href)
-  }
-
-  await Promise.all(
-    [...references].map(async href => {
-      try {
-        const asset = await fetch(href, { cache: 'reload' })
-        if (!asset || !asset.ok) return
-        await cache.put(href, asset.clone())
-        if (!href.endsWith('.css')) return
-        const css = await asset.text()
-        for (const match of css.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {
-          const font = new URL(match[1], href)
-          if (font.origin !== self.location.origin) continue
-          const fontResponse = await fetch(font.href, { cache: 'reload' }).catch(() => null)
-          if (fontResponse && fontResponse.ok) await cache.put(font.href, fontResponse)
-        }
-      } catch {
-        // A missing optional file must not fail the whole install.
-      }
-    }),
-  )
 }

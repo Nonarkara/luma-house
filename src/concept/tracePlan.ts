@@ -32,7 +32,7 @@ function describeTransportFailure(error: unknown, cancelled: boolean): string {
   if (cancelled) return 'Tracing canceled. Your project is untouched — pick the image again to retry.'
   const name = (error as { name?: string } | null)?.name
   if (name === 'TimeoutError') {
-    return `The AI did not answer within ${Math.round(TRACE_TIMEOUT_MS / 1000)} seconds. Nothing was charged. Try again, or trace the photo by hand with Manual underlay.`
+    return `The AI did not answer within ${Math.round(TRACE_TIMEOUT_MS / 1000)} seconds. Your drawing is untouched. Try again, or trace the photo by hand with Manual underlay.`
   }
   return 'Could not reach the AI tracing service. Check your connection and try again, or trace the photo by hand with Manual underlay.'
 }

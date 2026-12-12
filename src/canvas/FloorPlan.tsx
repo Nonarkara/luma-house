@@ -1,6 +1,6 @@
 import { openingDimensions } from '../openingGeometry'
 import { ArrowRight } from 'lucide-react'
-import React, { type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import React, { useLayoutEffect, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { furnitureCatalog, furnitureLabelFor, furnitureRectFor, furnitureSpecFor, roomAreaFor, siteOf } from '../plan'
 import type { SunPatch } from '../plan'
 import type { Furniture, Opening, PlanState, PlanTool, Room, RoomKind } from '../types'
@@ -124,6 +124,46 @@ export const FloorPlan = React.memo(function FloorPlan({
   const site = siteOf(plan)
   const rayX = Math.max(1, Math.min(99, 50 + 72 * Math.sin((sunAngle * Math.PI) / 180)))
   const rayY = Math.max(1, Math.min(99, 50 - 72 * Math.cos((sunAngle * Math.PI) / 180)))
+
+  useLayoutEffect(() => {
+    const sheet = stageRef.current
+    const stage = sheet?.parentElement
+    const frame = stage?.parentElement
+    const width = sheet?.querySelector('.dimension-x')
+    const depth = sheet?.querySelector('.dimension-y')
+    const widthText = width?.querySelector('span')
+    const depthText = depth?.querySelector('span')
+    if (!sheet || !stage || !frame || !width || !depth || !widthText || !depthText) return
+    const adjustDimensions = () => {
+      const bounds = frame.getBoundingClientRect()
+      const paper = sheet.getBoundingClientRect()
+      const fits = paper.left >= bounds.left - 0.5 && paper.top >= bounds.top - 0.5 &&
+        paper.right <= bounds.right + 0.5 && paper.bottom <= bounds.bottom + 0.5
+      const zoom = paper.width / sheet.offsetWidth
+      const gutter = 24 * zoom
+      // Keep the whole dimension line available in the last steps before
+      // minimum zoom. Enlarged labels can extend past the line itself.
+      const naturalEdge = (line: Element, label: Element, edge: 'bottom' | 'right') =>
+        Math.max(line.getBoundingClientRect()[edge], label.getBoundingClientRect()[edge]) +
+        (line.classList.contains('is-inset') ? gutter : 0)
+      width.classList.toggle('is-inset', fits && naturalEdge(width, widthText, 'bottom') > bounds.bottom)
+      depth.classList.toggle('is-inset', fits && naturalEdge(depth, depthText, 'right') > bounds.right)
+    }
+    adjustDimensions()
+    const observer = new ResizeObserver(adjustDimensions)
+    observer.observe(frame)
+    observer.observe(sheet)
+    observer.observe(widthText)
+    observer.observe(depthText)
+    const onStageSettled = (event: TransitionEvent) => {
+      if (event.target === stage && event.propertyName === 'transform') adjustDimensions()
+    }
+    stage.addEventListener('transitionend', onStageSettled)
+    return () => {
+      observer.disconnect()
+      stage.removeEventListener('transitionend', onStageSettled)
+    }
+  }, [stageRef, viewportStyle])
 
   return (
     <div

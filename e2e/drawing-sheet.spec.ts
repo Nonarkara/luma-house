@@ -18,6 +18,30 @@ const longNames: PlanState = {
   rooms: initialPlan.rooms.map((room, i) => ({ ...room, name: `Room ${i + 1} with a long architectural description for the drawing key` })),
 }
 
+test('the plan scale bar matches a known edge on a large site', async ({ page }, info) => {
+  await openSheet(page, {
+    ...initialPlan,
+    site: { w: 200, h: 200, unit: 1 },
+    rooms: [{ id: 'edge', name: 'Measured plot', kind: 'studio', x: 0, y: 0, w: 100, h: 100 }],
+    openings: [], walls: [], furniture: [],
+  })
+  for (const media of ['screen', 'print'] as const) {
+    await page.emulateMedia({ media })
+    const metres = await page.locator('svg.drawing-sheet').evaluate(svg => {
+      const bar = Array.from(svg.querySelectorAll('g')).find(group => /^\d+ m$/.test(group.querySelector(':scope > text')?.textContent ?? ''))
+      const line = bar?.querySelector('line')
+      const room = svg.querySelector('[data-sheet-plan-room="edge"]')
+      return {
+        label: Number(bar?.querySelector('text')?.textContent?.split(' ')[0]),
+        drawn: (line?.getBoundingClientRect().width ?? 0) / (room?.getBoundingClientRect().width ?? 1) * 200,
+      }
+    })
+    expect(metres.label).toBeGreaterThan(0)
+    expect(metres.drawn).toBeCloseTo(metres.label, 2)
+  }
+  await page.pdf({ path: info.outputPath('measured-scale.pdf'), preferCSSPageSize: true, printBackground: true })
+})
+
 test('the printed drawing holds one scale whatever the room names say', async ({ page }) => {
   // The defect: the sheet's paper grew with the room key, so the same plan
   // printed at 231.7 mm wide with short names and 220.0 mm with long ones. The

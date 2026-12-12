@@ -20,6 +20,21 @@ const plan: PlanState = {
 }
 
 describe('buildDrawingSheet', () => {
+  it('paints the south elevation back to front regardless of room IDs', () => {
+    const front = { ...plan.rooms[0], name: 'Front', x: 10, y: 60, w: 70, h: 20 }
+    const rear = { ...front, name: 'Rear', y: 20 }
+    for (const [frontId, rearId] of [['a', 'z'], ['z', 'a']]) {
+      const elevation = buildDrawingSheet({
+        ...plan,
+        site: { w: 20, h: 20, unit: 1 },
+        rooms: [{ ...front, id: frontId }, { ...rear, id: rearId }],
+        openings: [{ ...plan.openings[0], x: 40, y: 40 }],
+      }).elevation
+      expect(elevation?.compass).toBe('S')
+      expect(elevation?.bays.map(bay => [bay.name, bay.openings.length])).toEqual([['Rear', 1], ['Front', 0]])
+    }
+  })
+
   it('measures rooms, the section, and the elevation from the plan', () => {
     const sheet = buildDrawingSheet(plan)
     const window = openingDimensions(plan.openings[0])

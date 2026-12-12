@@ -1,28 +1,29 @@
 # STYLE.md: deliberate choices. Do not strip.
 
-Owner: <name>. Last checked: <YYYY-MM-DD>.
+Owner: Non Arkaraprasertkul. Last checked: 2026-12-13.
 
 Everything here was chosen on purpose. Agents and reviewers read this before any design review, never remove or "fix" what it lists, and ask the owner if a choice seems to cause a real problem (contrast, legibility, a broken layout). This file beats every generic rule, including Non-Slop's.
 
 ## Type
-- Display: <face>, <why>.
-- Body: <face>. Thai: <non-looped face>. Chinese: <face>.
-- <third family, if any, and its job, e.g. "JetBrains Mono for numbers">
+- Source Sans 3 for studio headings, commands and body text.
+- JetBrains Mono for measurements, quantities and drawing annotations.
+- Studio type roles are 22, 16 and 12 px.
 
 ## Colour
-- Ground <#hex> (<name>), ink <#hex>, accent <#hex> for <its one job>.
-- <more colours, each with a job, or why there are many>
+- Drafting Room, Solar Pop, Guava Club and Violet Hour each supply a paper, drawing surface, ink, rail and action colour in `src/design/themes.ts`.
+- The pull-out guide uses red #d62b1f, blue #17458f and yellow #f6c31b on paper. These colours are scoped to the guide.
 
 ## Devices
-- <e.g. "Em dashes and semicolons in prose: the author's voice.">
-- <e.g. "Ornament ❦ between essay sections.">
-- <e.g. "Emoji in personal posts and playful lists; never as UI icons.">
+- Square controls, hairline rules and numbered room references follow architectural drawing conventions.
+- The designon mark sits on the page surface.
 
 ## Layout
-- <e.g. "Single 62ch reading column with wide blank margins on essays. The empty space is the point.">
+- Put tools on the edges of the drawing and keep results beside their controls.
+- Keep the numbered room key outside the geometry. It sits beside the drawing on wide screens and scrolls horizontally on phones.
+- Keep the illustrated guide to one landscape sheet with a phone reflow.
 
 ## Voice
-- EN: <register>. TH: <register>. ZH: <register, Simplified>.
+- Use short drawing and construction terms. Label the source and limits of estimates where they are used.
 
 ## Protected voice
 <!-- Machine-readable: the scanner does not flag these. Historical lines, quotations,

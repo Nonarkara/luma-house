@@ -15,7 +15,6 @@ import { registerOfflineShell } from './offlineShell'
 
 applyTheme(readTheme())
 trackPageview()
-registerOfflineShell()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
@@ -24,3 +23,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     </AppErrorBoundary>
   </React.StrictMode>,
 )
+
+// Prepare offline assets after giving the guide or drawing its first frame.
+requestAnimationFrame(() => window.setTimeout(registerOfflineShell, 0))
