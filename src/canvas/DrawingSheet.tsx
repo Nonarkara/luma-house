@@ -596,7 +596,7 @@ export function DrawingSheet({ plan, styleId }: { plan: PlanState; styleId: Draw
             const h = Math.abs(far.y - origin.y)
             return (
               <g key={room.id}>
-                <rect x={x} y={y} width={w} height={h} fill={style.roomFill[room.kind]} />
+                <rect data-sheet-plan-room={room.id} x={x} y={y} width={w} height={h} fill={style.roomFill[room.kind]} />
                 {style.diamond && diamondLines(room).map((line, index) => {
                   const a = planFit.p(line[0][0], line[0][1])
                   const b = planFit.p(line[1][0], line[1][1])
@@ -803,15 +803,16 @@ function NorthArrow({ panel, style }: { panel: Box; style: DrawingStyle }) {
 }
 
 function ScaleBar({ panel, meters, scale, style }: { panel: Box; meters: number; scale: number; style: DrawingStyle }) {
-  const width = Math.max(12, meters * scale)
+  const distance = [meters, 10, 20, 50, 100].find(value => value * scale >= 12) ?? meters
+  const width = distance * scale
   const x = panel.x + 16
   const y = panel.y + panel.h - 8
   return (
-    <g stroke={style.ink} fill={style.ink}>
+    <g stroke={style.ink} fill={style.ink} data-scale-bar-metres={distance}>
       <line x1={x} y1={y} x2={x + width} y2={y} strokeWidth={style.profileWidth} />
       <line x1={x} y1={y - 4} x2={x} y2={y + 4} strokeWidth={style.thinWidth} />
       <line x1={x + width} y1={y - 4} x2={x + width} y2={y + 4} strokeWidth={style.thinWidth} />
-      <text x={x + width + 6} y={y + 3} fontFamily={style.font} fontSize={10}>{meters} m</text>
+      <text x={x + width + 6} y={y + 3} fontFamily={style.font} fontSize={10}>{distance} m</text>
     </g>
   )
 }

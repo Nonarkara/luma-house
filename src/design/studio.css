@@ -412,6 +412,8 @@ body { overflow-y: auto; }
 .plan-room-key .room-name { font: 600 var(--font-note)/1.4 var(--type-body); overflow-wrap: anywhere; }
 .dimension { font-size: var(--font-note); opacity: 1; letter-spacing: 0; }
 .dimension-x { bottom: -24px; }
+.dimension-x.is-inset { bottom: 0; }
+.dimension-y.is-inset { right: 0; }
 .assistant-bar input { font-size: var(--font-body); min-height: 44px; }
 .assistant-cta { min-height: 44px; white-space: nowrap; }
 .web-app-access { font-size: var(--font-body); }
@@ -999,11 +1001,16 @@ body { overflow-y: auto; }
 
 /* Phone: compact the rows inside the plan frame so the drawing keeps the height. */
 @media (max-width: 720px) {
+  .app-shell .is-plan > .value-lens-launch { margin-block: 4px; }
   .app-shell .is-plan > .scale-chip { padding-top: 2px; padding-bottom: 2px; min-height: 44px; }
   .app-shell .is-plan > .science-preview, .app-shell .is-plan > .sun-status { margin: 2px 4px; padding: 4px 8px; }
   .app-shell .is-plan > .zoom-control { margin: 2px 4px; }
   .app-shell .is-plan > .draw-hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 4px 8px; }
 }
+
+.spatial-load-recovery { padding: 8px; }
+.spatial-load-recovery p { margin: 0 0 4px; }
+.app-shell > .room-options-recovery { pointer-events: auto; }
 
 /* Export dialog: project file, 3D model, 3D print. */
 .export-dialog { width: min(640px, calc(100vw - 24px)); }

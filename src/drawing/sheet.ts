@@ -106,6 +106,8 @@ export interface ElevationOpening {
 export interface ElevationBay {
   roomId: string
   name: string
+  /** Signed distance toward the viewer, in metres. */
+  depth: number
   u0: number
   u1: number
   height: number
@@ -360,10 +362,12 @@ function elevationOf(plan: PlanState, rooms: SheetRoom[], site: SiteSpec): Eleva
         })
       }
       openings.sort((a, b) => a.u - b.u || a.openingId.localeCompare(b.openingId))
-      bays.push({ roomId: room.id, name: room.name, u0, u1, height: sheetRoom.height, openings })
+      const towardViewer = compass === 'S' || compass === 'E' ? 1 : -1
+      const depth = towardViewer * span.fixed / 100 * (horizontal ? site.h : site.w)
+      bays.push({ roomId: room.id, name: room.name, depth, u0, u1, height: sheetRoom.height, openings })
     }
   }
-  bays.sort((a, b) => a.u0 - b.u0 || a.roomId.localeCompare(b.roomId))
+  bays.sort((a, b) => a.depth - b.depth || a.u0 - b.u0)
   return { compass, face: FACE_NAME[compass], bays }
 }
 

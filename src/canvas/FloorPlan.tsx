@@ -1,6 +1,6 @@
 import { openingDimensions } from '../openingGeometry'
 import { ArrowRight } from 'lucide-react'
-import React, { type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import React, { useLayoutEffect, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { furnitureCatalog, furnitureLabelFor, furnitureRectFor, furnitureSpecFor, roomAreaFor, siteOf } from '../plan'
 import type { SunPatch } from '../plan'
 import type { Furniture, Opening, PlanState, PlanTool, Room, RoomKind } from '../types'
@@ -124,6 +124,36 @@ export const FloorPlan = React.memo(function FloorPlan({
   const site = siteOf(plan)
   const rayX = Math.max(1, Math.min(99, 50 + 72 * Math.sin((sunAngle * Math.PI) / 180)))
   const rayY = Math.max(1, Math.min(99, 50 - 72 * Math.cos((sunAngle * Math.PI) / 180)))
+
+  useLayoutEffect(() => {
+    const sheet = stageRef.current
+    const stage = sheet?.parentElement
+    const frame = stage?.parentElement
+    const width = sheet?.querySelector('.dimension-x')
+    const depth = sheet?.querySelector('.dimension-y')
+    if (!sheet || !stage || !frame || !width || !depth) return
+    const adjustDimensions = () => {
+      const bounds = frame.getBoundingClientRect()
+      const paper = sheet.getBoundingClientRect()
+      width.classList.remove('is-inset')
+      depth.classList.remove('is-inset')
+      if (paper.left < bounds.left - 0.5 || paper.top < bounds.top - 0.5 ||
+          paper.right > bounds.right + 0.5 || paper.bottom > bounds.bottom + 0.5) return
+      // Keep the whole dimension line available in the last steps before
+      // minimum zoom. Its projection can extend past the fitted paper.
+      width.classList.toggle('is-inset', width.getBoundingClientRect().bottom > bounds.bottom)
+      depth.classList.toggle('is-inset', depth.getBoundingClientRect().right > bounds.right)
+    }
+    adjustDimensions()
+    const observer = new ResizeObserver(adjustDimensions)
+    observer.observe(frame)
+    observer.observe(sheet)
+    stage.addEventListener('transitionend', adjustDimensions)
+    return () => {
+      observer.disconnect()
+      stage.removeEventListener('transitionend', adjustDimensions)
+    }
+  }, [stageRef, viewportStyle])
 
   return (
     <div
