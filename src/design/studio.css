@@ -412,8 +412,9 @@ body { overflow-y: auto; }
 .plan-room-key .room-name { font: 600 var(--font-note)/1.4 var(--type-body); overflow-wrap: anywhere; }
 .dimension { font-size: var(--font-note); opacity: 1; letter-spacing: 0; }
 .dimension-x { bottom: -24px; }
-.dimension-x.is-inset { bottom: 0; }
-.dimension-y.is-inset { right: 0; }
+.plan-canvas .dimension { transition-property: none; }
+.plan-canvas .dimension-x.is-inset { bottom: 0; }
+.plan-canvas .dimension-y.is-inset { right: 0; }
 .assistant-bar input { font-size: var(--font-body); min-height: 44px; }
 .assistant-cta { min-height: 44px; white-space: nowrap; }
 .web-app-access { font-size: var(--font-body); }
@@ -1011,6 +1012,12 @@ body { overflow-y: auto; }
 .spatial-load-recovery { padding: 8px; }
 .spatial-load-recovery p { margin: 0 0 4px; }
 .app-shell > .room-options-recovery { pointer-events: auto; }
+
+@media (max-width: 360px) {
+  .app-shell { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .topbar { padding-inline: 4px; gap: 3px; }
+  .app-shell .topbar-center .view-switch button { padding-inline: 4px; }
+}
 
 /* Export dialog: project file, 3D model, 3D print. */
 .export-dialog { width: min(640px, calc(100vw - 24px)); }

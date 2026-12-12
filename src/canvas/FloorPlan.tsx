@@ -135,23 +135,26 @@ export const FloorPlan = React.memo(function FloorPlan({
     const adjustDimensions = () => {
       const bounds = frame.getBoundingClientRect()
       const paper = sheet.getBoundingClientRect()
-      width.classList.remove('is-inset')
-      depth.classList.remove('is-inset')
-      if (paper.left < bounds.left - 0.5 || paper.top < bounds.top - 0.5 ||
-          paper.right > bounds.right + 0.5 || paper.bottom > bounds.bottom + 0.5) return
+      const fits = paper.left >= bounds.left - 0.5 && paper.top >= bounds.top - 0.5 &&
+        paper.right <= bounds.right + 0.5 && paper.bottom <= bounds.bottom + 0.5
+      const zoom = paper.width / sheet.offsetWidth
+      const gutter = 24 * zoom
       // Keep the whole dimension line available in the last steps before
       // minimum zoom. Its projection can extend past the fitted paper.
-      width.classList.toggle('is-inset', width.getBoundingClientRect().bottom > bounds.bottom)
-      depth.classList.toggle('is-inset', depth.getBoundingClientRect().right > bounds.right)
+      width.classList.toggle('is-inset', fits && paper.bottom + gutter > bounds.bottom)
+      depth.classList.toggle('is-inset', fits && paper.right + gutter > bounds.right)
     }
     adjustDimensions()
     const observer = new ResizeObserver(adjustDimensions)
     observer.observe(frame)
     observer.observe(sheet)
-    stage.addEventListener('transitionend', adjustDimensions)
+    const onStageSettled = (event: TransitionEvent) => {
+      if (event.target === stage && event.propertyName === 'transform') adjustDimensions()
+    }
+    stage.addEventListener('transitionend', onStageSettled)
     return () => {
       observer.disconnect()
-      stage.removeEventListener('transitionend', adjustDimensions)
+      stage.removeEventListener('transitionend', onStageSettled)
     }
   }, [stageRef, viewportStyle])
 

@@ -342,6 +342,7 @@ test.describe('the chrome of the plan view', () => {
   })
 
   test('field dimensions stay visible at every whole-sheet zoom', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     for (const [width, height] of [[1440, 900], [1024, 900], [1024, 800], [390, 844]] as const) {
       await page.setViewportSize({ width, height })
       await openStudio(page)
@@ -369,11 +370,28 @@ test.describe('the chrome of the plan view', () => {
         }
         if (last) break
         await zoomOut.click()
-        await page.waitForTimeout(220)
+        await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
       }
       expect(intermediate, `the fixture reaches intermediate whole-sheet zoom at ${width}×${height}`).toBeGreaterThan(0)
       await expect(page.locator('.scale-chip')).toContainText('m')
       await expect(page.locator('.scale-label')).toHaveCount(0)
+    }
+  })
+
+  test('plan controls fit at 320px and the phone scale band stays compact', async ({ page }) => {
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      await openStudio(page)
+      const layout = await page.evaluate(() => ({
+        viewport: window.innerWidth,
+        chrome: document.querySelector('.topbar')!.getBoundingClientRect().right,
+        drawing: document.querySelector('.plan-viewport')!.getBoundingClientRect().right,
+        band: document.querySelector('.scale-chip')!.getBoundingClientRect().height,
+      }))
+      expect(layout.chrome).toBeLessThanOrEqual(layout.viewport + 0.5)
+      expect(layout.drawing).toBeLessThanOrEqual(layout.viewport + 0.5)
+      if (width === 390) expect(layout.band).toBeLessThanOrEqual(52)
+      await page.getByRole('button', { name: 'Calibrate', exact: true }).click()
     }
   })
 
