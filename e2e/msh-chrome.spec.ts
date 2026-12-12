@@ -387,10 +387,12 @@ test.describe('the chrome of the plan view', () => {
         viewport: window.innerWidth,
         chrome: document.querySelector('.topbar')!.getBoundingClientRect().right,
         drawing: document.querySelector('.plan-viewport')!.getBoundingClientRect().right,
+        history: document.querySelector('.dock-history')!.getBoundingClientRect().right,
         band: document.querySelector('.scale-chip')!.getBoundingClientRect().height,
       }))
       expect(layout.chrome).toBeLessThanOrEqual(layout.viewport + 0.5)
       expect(layout.drawing).toBeLessThanOrEqual(layout.viewport + 0.5)
+      expect(layout.history).toBeLessThanOrEqual(layout.viewport + 0.5)
       if (width === 390) expect(layout.band).toBeLessThanOrEqual(52)
       await page.getByRole('button', { name: 'Calibrate', exact: true }).click()
     }
