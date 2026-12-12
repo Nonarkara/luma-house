@@ -104,10 +104,12 @@ export default defineConfig({
         files.add('icon.svg')
         const list = JSON.stringify(Array.from(files).sort())
         const template = readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8')
-        const version = createHash('sha256').update(template).update(list).update(buildStamp() ?? '').digest('hex').slice(0, 16)
+        const stamp = buildStamp() ?? ''
+        const version = createHash('sha256').update(template).update(list).update(stamp).digest('hex').slice(0, 16)
         this.emitFile({ type: 'asset', fileName: 'sw.js', source: template
           .replace("const VERSION = 'dev'", `const VERSION = '${version}'`)
           .replace('const CORE_ASSETS = []', `const CORE_ASSETS = ${list}`)
+          .replace("const BUILD_SHA = ''", `const BUILD_SHA = ${JSON.stringify(stamp)}`)
           .replace("const ENTRY = ''", `const ENTRY = ${JSON.stringify(entry.fileName)}`) })
       },
     },

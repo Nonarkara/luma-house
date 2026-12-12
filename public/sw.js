@@ -25,6 +25,7 @@
 // Vite fills these constants using the committed build's dependency graph.
 const VERSION = 'dev'
 const CORE_ASSETS = []
+const BUILD_SHA = ''
 const ENTRY = ''
 
 /** The directory this worker lives in, also its deployment's cache namespace. */
@@ -42,7 +43,8 @@ self.addEventListener('install', event => {
     try {
       const shell = await fetch(ROOT.href, { cache: 'reload' })
       const html = await shell.clone().text()
-      if (!shell.ok || !html.includes(`src="./${ENTRY}"`)) {
+      if (!shell.ok || !html.includes(`src="./${ENTRY}"`) ||
+          (BUILD_SHA && !html.includes(`name="designon-build" content="${BUILD_SHA}"`))) {
         throw new Error('The deployed shell does not match this worker.')
       }
       // addAll writes the required responses together. The old worker remains
