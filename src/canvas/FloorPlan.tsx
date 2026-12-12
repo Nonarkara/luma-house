@@ -131,7 +131,9 @@ export const FloorPlan = React.memo(function FloorPlan({
     const frame = stage?.parentElement
     const width = sheet?.querySelector('.dimension-x')
     const depth = sheet?.querySelector('.dimension-y')
-    if (!sheet || !stage || !frame || !width || !depth) return
+    const widthText = width?.querySelector('span')
+    const depthText = depth?.querySelector('span')
+    if (!sheet || !stage || !frame || !width || !depth || !widthText || !depthText) return
     const adjustDimensions = () => {
       const bounds = frame.getBoundingClientRect()
       const paper = sheet.getBoundingClientRect()
@@ -140,14 +142,19 @@ export const FloorPlan = React.memo(function FloorPlan({
       const zoom = paper.width / sheet.offsetWidth
       const gutter = 24 * zoom
       // Keep the whole dimension line available in the last steps before
-      // minimum zoom. Its projection can extend past the fitted paper.
-      width.classList.toggle('is-inset', fits && paper.bottom + gutter > bounds.bottom)
-      depth.classList.toggle('is-inset', fits && paper.right + gutter > bounds.right)
+      // minimum zoom. Enlarged labels can extend past the line itself.
+      const naturalEdge = (line: Element, label: Element, edge: 'bottom' | 'right') =>
+        Math.max(line.getBoundingClientRect()[edge], label.getBoundingClientRect()[edge]) +
+        (line.classList.contains('is-inset') ? gutter : 0)
+      width.classList.toggle('is-inset', fits && naturalEdge(width, widthText, 'bottom') > bounds.bottom)
+      depth.classList.toggle('is-inset', fits && naturalEdge(depth, depthText, 'right') > bounds.right)
     }
     adjustDimensions()
     const observer = new ResizeObserver(adjustDimensions)
     observer.observe(frame)
     observer.observe(sheet)
+    observer.observe(widthText)
+    observer.observe(depthText)
     const onStageSettled = (event: TransitionEvent) => {
       if (event.target === stage && event.propertyName === 'transform') adjustDimensions()
     }

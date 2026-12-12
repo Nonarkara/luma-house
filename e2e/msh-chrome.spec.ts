@@ -343,9 +343,10 @@ test.describe('the chrome of the plan view', () => {
 
   test('field dimensions stay visible at every whole-sheet zoom', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    for (const [width, height] of [[1440, 900], [1024, 900], [1024, 800], [390, 844]] as const) {
+    for (const [width, height, enlarged] of [[1440, 900, false], [1024, 900, false], [1024, 800, false], [390, 844, false], [390, 844, true]] as const) {
       await page.setViewportSize({ width, height })
       await openStudio(page)
+      if (enlarged) await page.addStyleTag({ content: '.plan-viewport { --font-note: 24px; }' })
       const zoomOut = page.getByRole('button', { name: 'Zoom out' })
       let intermediate = 0
       for (let step = 0; step <= 14; step += 1) {
