@@ -160,7 +160,7 @@ export function useCarry({ plan, stageRef, placeOpeningAt, commit, onToast }: Us
       commit((current) => ({ ...current, furniture: [...current.furniture, { ...placed.item, id: item.id }] }), 'Place furniture')
       onToast(placed.exact
         ? `${payload.label} placed at real size in ${placed.room.name}`
-        : `${payload.label} placed at the nearest clear space in ${placed.room.name}`)
+        : `${payload.label} placed in a nearby clear space in ${placed.room.name}`)
     }
 
     // A cancelled pointer (the browser took the touch for a scroll, a call came

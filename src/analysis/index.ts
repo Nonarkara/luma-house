@@ -1,5 +1,6 @@
 import { exteriorWalls } from './walls'
-import { wallSunForDay, wallNeedsShade } from './sunHours'
+import { solarTimeSamples, wallSunFromSamples, wallNeedsShade } from './sunHours'
+import { citySunDay } from '../location/solar'
 import { crossVentilationScore } from './ventilation'
 import { thermalProfile } from './thermal'
 import { generateSuggestions } from './suggestions'
@@ -39,11 +40,14 @@ export function analyze(input: AnalysisInput): AnalysisResult {
   const { plan, location } = input
   const day = input.day ?? SCAN_DAY_DEFAULT
   const walls = exteriorWalls(plan)
+  const samples = 'timezone' in location
+    ? citySunDay(location, day, input.year)
+    : solarTimeSamples(location.latitude, day)
 
   // Group walls by room for downstream scoring
   const wallsByRoom = new Map<string, WallSun[]>()
   for (const wall of walls) {
-    const sun = wallSunForDay(location.latitude, day, wall.compass)
+    const sun = wallSunFromSamples(samples, wall.compass)
     const w: WallSun = {
       roomId: wall.roomId,
       compass: wall.compass,

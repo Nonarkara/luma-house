@@ -1,7 +1,8 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 
 /**
  * Cloudflare Pages `_headers` rules, parsed once so the preview server
@@ -78,6 +79,36 @@ export default defineConfig({
           if (!stamp) return html
           return html.replace('</head>', `    <meta name="designon-build" content="${stamp}" />\n  </head>`)
         },
+      },
+    },
+    {
+      name: 'offline-core',
+      apply: 'build',
+      generateBundle(_options, bundle) {
+        const files = new Set<string>()
+        const entry = Object.values(bundle).find(file => file.type === 'chunk' && file.isEntry && file.name === 'main')
+        if (!entry) throw new Error('Offline build is missing the studio entry.')
+        const include = (name: string) => {
+          if (files.has(name)) return
+          const file = bundle[name]
+          if (!file || file.type !== 'chunk') return
+          files.add(name)
+          for (const imported of [...file.imports, ...file.dynamicImports]) include(imported)
+        }
+        include(entry.fileName)
+        for (const name of Object.keys(bundle)) {
+          if (/\.(css|woff2?)$/.test(name)) files.add(name)
+        }
+        for (const name of readdirSync(new URL('./public/brand/', import.meta.url))) files.add(`brand/${name}`)
+        files.add('manifest.webmanifest')
+        files.add('icon.svg')
+        const list = JSON.stringify(Array.from(files).sort())
+        const template = readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8')
+        const version = createHash('sha256').update(template).update(list).update(buildStamp() ?? '').digest('hex').slice(0, 16)
+        this.emitFile({ type: 'asset', fileName: 'sw.js', source: template
+          .replace("const VERSION = 'dev'", `const VERSION = '${version}'`)
+          .replace('const CORE_ASSETS = []', `const CORE_ASSETS = ${list}`)
+          .replace("const ENTRY = ''", `const ENTRY = ${JSON.stringify(entry.fileName)}`) })
       },
     },
     {

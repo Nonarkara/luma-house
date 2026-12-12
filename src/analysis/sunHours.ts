@@ -12,6 +12,18 @@ const COMPASS_TO_AZIMUTH: Record<Compass, number> = {
 /** Sample interval in minutes for the daily direct-sun scan. */
 const STEP_MIN = 15
 
+export interface SunSample { azimuth: number; altitude: number; hour: number; minutes: number }
+
+/** Full-day solar-time fallback for callers without a geocoded civil zone. */
+export function solarTimeSamples(latitude: number, day: number): SunSample[] {
+  const samples: SunSample[] = []
+  for (let minute = 0; minute < 1440; minute += STEP_MIN) {
+    const hour = minute / 60
+    samples.push({ ...solarPosition(latitude, day, hour), hour: Math.floor(hour), minutes: STEP_MIN })
+  }
+  return samples
+}
+
 /**
  * Direct-sun profile for a single wall over a single day at the given latitude.
  * Returns total minutes of direct sun on the wall (when the sun is above the
@@ -23,20 +35,22 @@ export function wallSunForDay(
   day: number,
   compass: Compass,
 ): { directMinutes: number; peakIntensity: number; worstHour: number } {
+  return wallSunFromSamples(solarTimeSamples(latitude, day), compass)
+}
+
+export function wallSunFromSamples(samples: SunSample[], compass: Compass) {
   let directMinutes = 0
   let peakIntensity = 0
   let worstHour = 12
 
-  for (let minutes = 6 * 60; minutes <= 18 * 60; minutes += STEP_MIN) {
-    const hour = minutes / 60
-    const sun = solarPosition(latitude, day, hour)
+  for (const sun of samples) {
     if (sun.altitude <= 0) continue
 
     const intensity = wallIntensity(sun.azimuth, sun.altitude, compass)
-    if (intensity > 0) directMinutes += STEP_MIN
+    if (intensity > 0) directMinutes += sun.minutes
     if (intensity > peakIntensity) {
       peakIntensity = intensity
-      worstHour = Math.floor(hour)
+      worstHour = sun.hour
     }
   }
 

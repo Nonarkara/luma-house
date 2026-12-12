@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { citySunPosition, citySunTimes, clockLabel, localDate, normalizedCivilHour } from './solar'
+import { citySunDay, citySunPosition, citySunTimes, clockLabel, localDate, normalizedCivilHour } from './solar'
 import { sanitizeLocation, starterLocations } from './locations'
 import { decodePlanFromHash, encodePlanToHash } from '../sharePlan'
 import { initialPlan } from '../plan'
@@ -8,6 +8,13 @@ const ny: ProjectLocation = { name: 'New York', label: 'New York, US', latitude:
 const tromso: ProjectLocation = { name: 'Tromsø', label: 'Tromsø, Norway', latitude: 69.6492, longitude: 18.9553, timezone: 'Europe/Oslo' }
 
 describe('city civil time and sun geometry', () => {
+  it('samples elapsed time across short and long civil days', () => {
+    for (const [day, hours] of [[67, 23], [172, 24], [305, 25]]) {
+      const samples = citySunDay(ny, day, 2026)
+      expect(samples.reduce((sum, sample) => sum + sample.minutes, 0)).toBe(hours * 60)
+      expect(samples.filter(sample => sample.hour === 2)).toHaveLength(day === 67 ? 0 : 4)
+    }
+  })
   it('uses the city time zone, including seasonal daylight saving', () => {
     expect(localDate(ny, 1, 10, 2026).toISOString()).toBe('2026-01-01T15:00:00.000Z')
     expect(localDate(ny, 172, 10.25, 2026).toISOString()).toBe('2026-06-21T14:15:00.000Z')

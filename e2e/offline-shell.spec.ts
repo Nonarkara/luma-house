@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { initialPlan } from '../src/plan'
+import { encodePlanToHash } from '../src/sharePlan'
 
 /**
  * The offline shell.
@@ -50,6 +52,22 @@ test('the installed app opens with no network at all', async ({ page, context })
 
   await page.goto('/?studio=1')
   await expect(page.getByTestId('plan-canvas')).toBeVisible()
+  await page.goto('./?studio=1#plan=' + encodePlanToHash(initialPlan))
+  await page.getByRole('button', { name: 'Room options', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Room options', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Close room options' }).click()
+  await page.getByRole('button', { name: 'Spatial', exact: true }).click()
+  await expect(page.locator('.spatial-model canvas')).toBeVisible()
+  await page.getByRole('button', { name: 'Plan', exact: true }).click()
+  await expect(page.locator('button.room')).toHaveCount(initialPlan.rooms.length)
+})
+
+test('a missing Spatial bundle leaves the drawing and view controls usable', async ({ page }) => {
+  await page.route('**/Spatial3D-*.js', route => route.abort())
+  await page.goto('./?studio=1#plan=' + encodePlanToHash(initialPlan))
+  await page.getByRole('button', { name: 'Spatial', exact: true }).click()
+  await page.getByRole('button', { name: 'Return to Plan', exact: true }).click()
+  await expect(page.locator('button.room')).toHaveCount(initialPlan.rooms.length)
 })
 
 test('the shell does not disturb the application when the network answers', async ({ page }) => {

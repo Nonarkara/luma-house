@@ -45,6 +45,12 @@ describe('exteriorWalls', () => {
 })
 
 describe('wallSunForDay', () => {
+  it('includes midsummer sun before 06:00 and after 18:00 at 60° latitude', () => {
+    for (const [latitude, day] of [[60, 172], [-60, 355]]) {
+      expect(wallSunForDay(latitude, day, 'E').directMinutes).toBeGreaterThan(510)
+      expect(wallSunForDay(latitude, day, 'W').directMinutes).toBeGreaterThan(510)
+    }
+  })
   /**
    * These are the facts a designer in Thailand most needs and most architects
    * get wrong, so they are asserted rather than assumed.

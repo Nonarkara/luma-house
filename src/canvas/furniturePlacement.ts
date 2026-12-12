@@ -80,9 +80,17 @@ export function findFurniturePlacementAt(
       x: Math.max(left, Math.min(right, point.x - rect.w / 2)),
       y: Math.max(top, Math.min(bottom, point.y - rect.h / 2)),
     }
-    // The drop point first, then a ring around it, so a piece dropped beside
-    // something else lands beside it rather than in the middle of the room.
+    // Search locally around the intended centre, including exact clearances
+    // against nearby furniture edges.
     const attempts: Array<{ x: number; y: number }> = [wanted]
+    for (const other of blockers.filter(blocker => overlaps({ ...rect, ...wanted }, blocker))) {
+      attempts.push(
+        { x: other.x - rect.w, y: wanted.y },
+        { x: other.x + other.w, y: wanted.y },
+        { x: wanted.x, y: other.y - rect.h },
+        { x: wanted.x, y: other.y + other.h },
+      )
+    }
     for (let ring = 1; ring <= 4; ring += 1) {
       const stepX = (rect.w + insetX) * ring / 2
       const stepY = (rect.h + insetY) * ring / 2
@@ -94,14 +102,20 @@ export function findFurniturePlacementAt(
       }
     }
 
-    for (const attempt of attempts) {
-      const x = Math.max(left, Math.min(right, attempt.x))
-      const y = Math.max(top, Math.min(bottom, attempt.y))
+    const distance = ({ x, y }: { x: number; y: number }) => Math.hypot(
+      (x + rect.w / 2 - point.x) * site.w / 100,
+      (y + rect.h / 2 - point.y) * site.h / 100,
+    )
+    const positions = attempts.map(({ x, y }) => ({
+      x: Math.max(left, Math.min(right, x)),
+      y: Math.max(top, Math.min(bottom, y)),
+    })).sort((a, b) => distance(a) - distance(b))
+    for (const { x, y } of positions) {
       const pose = { ...candidate, x, y }
       const placed = furnitureRectFor(pose, site)
       if (blockers.some(other => overlaps(placed, other))) continue
       if (furnitureDoorConflicts([pose], plan.openings, site).has(pose.id)) continue
-      return { item: pose, room, exact: x === wanted.x && y === wanted.y }
+      return { item: pose, room, exact: distance(pose) < 0.000001 }
     }
   }
   return null

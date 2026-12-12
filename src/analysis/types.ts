@@ -1,4 +1,4 @@
-import type { PlanState, Room, RoomKind } from '../types'
+import type { PlanState, ProjectLocation, Room, RoomKind } from '../types'
 
 /** Cardinal direction of a wall in plan view. North = top of canvas. */
 export type Compass = 'N' | 'S' | 'E' | 'W'
@@ -19,7 +19,7 @@ export interface WallSun {
   compass: Compass
   /** Wall length in meters */
   lengthMeters: number
-  /** Total minutes of direct sun on the wall face, 06:00–18:00 local */
+  /** Total minutes of direct sun on the wall face over the selected day. */
   directMinutes: number
   /** Peak instantaneous solar intensity, 0–1 (1 = sun perpendicular) */
   peakIntensity: number
@@ -85,9 +85,10 @@ export interface AnalysisResult {
 
 export interface AnalysisInput {
   plan: PlanState
-  location: { latitude: number; label?: string }
+  location: ProjectLocation | { latitude: number; label?: string }
   /** Day of year used for sun exposure (default = summer solstice, day 172) */
   day?: number
+  year?: number
 }
 
 export type { PlanState, Room, RoomKind }

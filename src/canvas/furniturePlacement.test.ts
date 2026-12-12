@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { furnitureDoorConflicts, furnitureRectFor } from '../plan'
 import type { Furniture, PlanState } from '../types'
-import { findFurniturePlacement, furnitureBounds, furniturePlacementIssues, moveFurnitureTo, rotateFurnitureAtCentre } from './furniturePlacement'
+import { findFurniturePlacement, findFurniturePlacementAt, furnitureBounds, furniturePlacementIssues, moveFurnitureTo, rotateFurnitureAtCentre } from './furniturePlacement'
 
 const item: Furniture = { id: 'sofa', kind: 'sofa', assetId: 'glam-velvet-sofa', label: 'Velvet sofa', wM: 2.19, dM: 1.02, x: 30, y: 30, rotated: false }
 const site = { w: 10, h: 8, unit: 1 }
 const plan: PlanState = { site, rooms: [{ id: 'room', name: 'Drawn room', kind: 'studio', x: 20, y: 20, w: 50, h: 60 }], furniture: [], openings: [], systems: { solar: false, insulation: false, climate: false, lighting: false } }
 
 describe('furnishing a drawn room', () => {
+  it('uses the closest clear edge of the obstruction instead of a diagonal ring point', () => {
+    const existing = { ...item, id: 'occupant', x: 45, y: 43.75, wM: 1, dM: 1 }
+    const placed = findFurniturePlacementAt({ ...plan, furniture: [existing] }, { ...existing, id: 'incoming' }, { x: 50, y: 50 })
+    expect(placed?.exact).toBe(false)
+    const next = placed!.item
+    expect(Math.hypot((next.x - existing.x) * site.w / 100, (next.y - existing.y) * site.h / 100)).toBeCloseTo(1, 8)
+    expect(furniturePlacementIssues({ ...plan, furniture: [existing, next] }, next)).toEqual([])
+  })
   it('places the exact measured asset in the selected room, clear of its walls', () => {
     const placed = findFurniturePlacement(plan, item, 'room')!
     expect(placed.item).toMatchObject({ assetId: item.assetId, wM: 2.19, dM: 1.02, rotated: false })
