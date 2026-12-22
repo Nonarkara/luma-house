@@ -9,6 +9,21 @@ export function solarShadowCamera(site: SiteSpec) {
   return { left: -extent, right: extent, top: extent, bottom: -extent, near: 0.1, far: extent * 6, distance: extent * 3 }
 }
 
+/**
+ * Light for a clear sky at this sun height. A low sun is weaker and warmer, and
+ * the sky fills the shade; after sunset only a dim blue sky is left. This is a
+ * picture of the light. Heat and hours of sun are calculated elsewhere.
+ */
+export function clearSkyLight(altitude: number) {
+  const t = (from: number, to: number) => { const x = Math.max(0, Math.min(1, (altitude - from) / (to - from))); return x * x * (3 - 2 * x) }
+  const day = t(-6, 12), high = t(0, 35)
+  const blend = (a: number[], b: number[], k: number) => '#' + a.map((v, i) => Math.round(v + (b[i] - v) * k).toString(16).padStart(2, '0')).join('')
+  return {
+    sun: { intensity: altitude <= 0 ? 0 : 1.7 + 1.2 * high, color: blend([255, 190, 132], [255, 251, 244], high) },
+    sky: { intensity: 1.1 + 0.4 * day, color: blend([150, 164, 196], [226, 235, 242], day), ground: blend([112, 112, 122], [198, 194, 186], day) },
+  }
+}
+
 /** An illustrative center ray only for an exterior window facing the sun. */
 export function windowSunRay(plan: PlanState, opening: Opening, azimuth: number, altitude: number) {
   if (opening.type !== 'window' || altitude <= 2) return null

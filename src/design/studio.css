@@ -247,7 +247,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .spatial-sun-hud strong { font-size: var(--font-body); }
 .spatial-toolbar > div { background: var(--studio-sheet); }
 .spatial-tb-btn { color: var(--studio-ink); font-size: var(--font-note); min-height: 44px; }
-.spatial-chip, .assistant-symbol { border-radius: 0; backdrop-filter: none; box-shadow: none; }
+.assistant-symbol { border-radius: 0; backdrop-filter: none; box-shadow: none; }
 .spatial-orbit-note { bottom: 132px; font-size: var(--font-note); max-width: calc(100% - 28px); }
 .science-kicker small, .science-metric small, .science-net small, .science-preview small { font-size: var(--font-note); letter-spacing: 0; }
 .inspector-content p, .inspector-content .section-note { font-size: var(--font-body); line-height: 1.4; }
@@ -1440,3 +1440,38 @@ body { overflow-y: auto; }
 .spatial3d-shell .spatial-section { gap: 4px; padding-inline: 4px; font-size: var(--font-note); }
 .spatial3d-shell .spatial-section-label { font-size: var(--font-note); letter-spacing: 0; text-transform: none; }
 .spatial3d-shell .spatial-section-value { font-size: var(--font-note); }
+
+/* Sun controls. The play button, the slider and what the floor is showing are
+   one group. The bar under the slider marks sunrise to sunset. */
+.sun-play { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px; min-width: 92px; padding: 4px 8px; border: 1px solid var(--studio-sienna); background: var(--studio-sheet); color: var(--studio-ink); font-size: var(--font-note); cursor: pointer; }
+.sun-play svg { width: 13px; height: 13px; color: var(--studio-sienna); }
+.sun-play:disabled { opacity: .5; cursor: not-allowed; }
+.sun-track { position: relative; display: block; min-width: 0; }
+.sun-track input { display: block; width: 100%; margin: 0; }
+.sun-track i { position: absolute; bottom: -4px; height: 2px; background: var(--studio-sienna); pointer-events: none; }
+.sun-legend { display: grid; align-content: center; gap: 2px; margin: 0; padding: 0 8px; min-height: 44px; font-size: var(--font-note); line-height: 1.15; color: var(--studio-ink); white-space: nowrap; }
+.sun-legend ul { display: grid; grid-template-columns: repeat(5, minmax(28px, 44px)); margin: 0; padding: 0; list-style: none; }
+.sun-legend li { display: grid; gap: 1px; }
+.sun-legend i { height: 9px; border: 1px solid var(--studio-border); border-left-width: 0; }
+.sun-legend li:first-child i { border-left-width: 1px; }
+.science-dock .science-seasons button { height: 32px; padding-inline: 8px; font-size: var(--font-note); }
+.spatial-wall-height { display: flex; align-items: center; gap: 4px; font-size: var(--font-note); white-space: nowrap; }
+.spatial-wall-height button { width: 32px; height: 32px; border: 1px solid var(--studio-border); background: var(--studio-sheet); color: var(--studio-ink); cursor: pointer; }
+.spatial-wall-height b { font-weight: 400; }
+@media (max-width: 720px) {
+  .science-dock.is-mobile-expanded .science-controls { grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; padding: 6px 8px; }
+  .science-controls > .science-seasons.sun-view { display: flex; order: -1; justify-self: end; width: max-content; }
+  .science-controls > .sun-play { order: -2; }
+  .sun-legend { min-height: 56px; padding: 0; }
+  .science-controls > .sun-scrubber { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .spatial-bottom-bar:has(.spatial-wall-height) > .spatial-state { display: contents; }
+  .spatial-bottom-bar:has(.spatial-wall-height) .spatial-sun-hud { grid-column: 1; grid-row: 2; }
+  .spatial-bottom-bar:has(.spatial-wall-height) .spatial-orbit-note { grid-column: 1 / -1; grid-row: 3; }
+  .spatial-bottom-bar > .spatial-wall-height { grid-column: 2; grid-row: 2; justify-self: end; flex-wrap: wrap; justify-content: center; width: 68px; }
+  .spatial-wall-height b { display: none; }
+  /* The time controls are open: the sheet they need comes from the hint. */
+  .spatial-bottom:has(.science-dock.is-mobile-expanded) .spatial-orbit-note { display: none; }
+}
+.scale-chip .ruler-arm { width: auto; white-space: nowrap; }
+/* One height for both readings, so the drawing above never resizes. */
+.science-dock-summary { min-height: 60px; }

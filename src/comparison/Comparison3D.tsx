@@ -7,6 +7,7 @@ import { themeTokens, type StudioTheme } from '../design/themes'
 import { RoomVolume, OpeningPanel, FurniturePiece, SunLight } from '../canvas/Spatial3D'
 import { CameraRig } from '../study/CameraRig'
 import { modelBounds, physicalGeometryKey } from '../study/geometry'
+import { doorLeaf } from '../study/wallGeometry'
 import type { PlanState } from '../types'
 import { comparisonFrame, furnitureChangeIds } from './geometry'
 import { morphCoverage, morphPlan } from './morph'
@@ -60,7 +61,7 @@ export default function Comparison3D({ baseline, proposed, theme, sunAzimuth, su
       <button type="button" onClick={saveImage}>Save comparison PNG</button>
     </div>
     <div className="comparison-3d-viewport" role="img" aria-label={`Local 3D comparison: ${caption}; same camera and sunlight`}>
-      <Canvas shadows={{ type: PCFShadowMap }} dpr={1} frameloop="demand" gl={{ antialias: true, preserveDrawingBuffer: true }} camera={{ position: [12, 9, 12], fov: 45 }}>
+      <Canvas shadows={{ type: PCFShadowMap }} dpr={[1, 2]} frameloop="demand" gl={{ antialias: true, preserveDrawingBuffer: true }} camera={{ position: [12, 9, 12], fov: 45 }}>
         <color attach="background" args={[colors['--studio-support']]} />
         <SunLight azimuth={sunAzimuth} altitude={sunAltitude} site={frame.site} shadows geometryKey={key} />
         <CameraRig plan={frame.framing} preset={preset} walking={false} touring={false} request={null} controlsRef={controls} />
@@ -68,7 +69,7 @@ export default function Comparison3D({ baseline, proposed, theme, sunAzimuth, su
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[frame.site.w + 12, frame.site.h + 12]} /><meshStandardMaterial color={colors['--studio-ground']} roughness={.95} /></mesh>
         <group position={[(site.w - frame.site.w) / 2, 0, (site.h - frame.site.h) / 2]}>
         {plan.rooms.map(room => <RoomVolume key={room.id} room={room} plan={plan} site={site} isSelected={false} onSelectRoom={ignoreSelection} sectionHeight={cut} wireframe={false} edgeColor={colors['--studio-ink']} architectural />)}
-        {plan.openings.map(opening => <OpeningPanel key={opening.id} opening={opening} site={site} sectionHeight={cut} wireframe={false} edgeColor={colors['--studio-ink']} architectural />)}
+        {plan.openings.map(opening => <OpeningPanel key={opening.id} opening={opening} leaf={doorLeaf(plan, opening)} site={site} sectionHeight={cut} wireframe={false} edgeColor={colors['--studio-ink']} architectural />)}
         {plan.furniture.map(item => <FurniturePiece key={item.id} item={item} site={site} sectionHeight={cut} wireframe={false} edgeColor={colors['--studio-ink']} architectural />)}
         {plan.furniture.filter(f => changed.has(f.id)).map(f => {
           const r = furnitureRectFor(f, site), x = r.x / 100 * site.w - site.w / 2, z = r.y / 100 * site.h - site.h / 2

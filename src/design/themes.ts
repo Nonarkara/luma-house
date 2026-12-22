@@ -22,7 +22,7 @@ export function readTheme(): StudioTheme {
 function channels(hex: string): number[] {
   return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
 }
-function mix(a: string, b: string, share: number): string {
+export function mix(a: string, b: string, share: number): string {
   const other = channels(b)
   return '#' + channels(a).map((value, i) => Math.round(value * share + other[i] * (1 - share)).toString(16).padStart(2, '0')).join('')
 }

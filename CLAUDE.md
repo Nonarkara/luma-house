@@ -13,7 +13,7 @@ are all still `luma-house` for deployment inertia. Do not "fix" the mismatch.
 
 - `npm install`
 - `npm run dev` — Vite dev server on :5173
-- `npm test` — vitest, 663 cases across 78 files
+- `npm test` — vitest, 700 cases across 82 files
 - `npm run lint` — ESLint
 - `npm run build` — `tsc -b` then the production bundle
 - `npm run preview` — serve the built bundle
@@ -61,6 +61,12 @@ in pure `roofStyles.ts`, so validation cannot eagerly load Three.js.
 Capture waits for the Three.js tree's committed day/hour/year, including cold
 start, and uses an independent deadline even if animation frames are suspended.
 Never substitute a frame-count delay for acknowledgement of requested sun inputs.
+
+Direct sun on the floor has one source: `src/analysis/floorSun.ts` traces it
+through the solids in `src/study/wallGeometry.ts`, which the 3D also casts its
+shadows from. The plan overlay, the dock and the inspector all read it. Never
+add a second estimate, and keep `wallGeometry.ts` free of Three.js.
+See `docs/LIGHT-MODEL-2026-12-22.md`.
 
 ## The napkin vocabulary
 

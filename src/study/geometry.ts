@@ -1,50 +1,8 @@
 import { Box3, OrthographicCamera, Vector3 } from 'three'
-import { openingsForRoomWall } from '../analysis/walls'
-import type { Compass } from '../analysis'
 import { defaultSite, roomHeight, siteOf } from '../plan'
-import { openingDimensions } from '../openingGeometry'
-import type { PlanState, Room, SiteSpec } from '../types'
-export const WALL_M = 0.15
-export const FLOOR_M = 0.1
-export interface WallPart { key: string; position: [number, number, number]; size: [number, number, number] }
-export function pointInMetres(x: number, y: number, site: SiteSpec) {
-  return { mx: x / 100 * site.w - site.w / 2, mz: y / 100 * site.h - site.h / 2 }
-}
-export function roomBounds(room: Room, site: SiteSpec) {
-  const a = pointInMetres(room.x, room.y, site), b = pointInMetres(room.x + room.w, room.y + room.h, site)
-  return { minX: a.mx, maxX: b.mx, minZ: a.mz, maxZ: b.mz, cx: (a.mx + b.mx) / 2, cz: (a.mz + b.mz) / 2, width: b.mx - a.mx, depth: b.mz - a.mz }
-}
-/** Full-height physical wall pieces; view cuts never mutate these. */
-export function wallParts(room: Room, compass: Compass, plan: PlanState): WallPart[] {
-  const site = siteOf(plan), b = roomBounds(room, site), height = roomHeight(room)
-  const horizontal = compass === 'N' || compass === 'S'
-  const start = horizontal ? b.minX : b.minZ, end = horizontal ? b.maxX : b.maxZ
-  const fixed = compass === 'N' ? b.minZ : compass === 'S' ? b.maxZ : compass === 'W' ? b.minX : b.maxX
-  const cuts = openingsForRoomWall(plan, room.id, compass).map(opening => {
-    const p = pointInMetres(opening.x, opening.y, site), d = openingDimensions(opening)
-    const center = horizontal ? p.mx : p.mz
-    return { id: opening.id, start: Math.max(start, center - d.width / 2), end: Math.min(end, center + d.width / 2), sill: Math.min(height, d.sill), head: Math.min(height, d.sill + d.height) }
-  }).filter(c => c.end - c.start > 0.05).sort((a, b) => a.start - b.start)
-  const parts: WallPart[] = []
-  const add = (key: string, x: number, length: number, bottom: number, h: number) => {
-    if (length <= 0 || h <= 0) return
-    parts.push({ key, position: horizontal ? [x + length / 2, FLOOR_M + bottom + h / 2, fixed] : [fixed, FLOOR_M + bottom + h / 2, x + length / 2], size: horizontal ? [length, h, WALL_M] : [WALL_M, h, length] })
-  }
-  // Split along every aperture boundary, then subtract the vertical union.
-  // A sequential sill/lintel pass incorrectly solidifies overlapping doors.
-  const stops = [...new Set([start, end, ...cuts.flatMap(c => [c.start, c.end])])].sort((a, b) => a - b)
-  for (let i = 0; i < stops.length - 1; i++) {
-    const a = stops[i], b = stops[i + 1], midpoint = (a + b) / 2
-    const gaps = cuts.filter(c => c.start < midpoint && c.end > midpoint && c.head > c.sill).sort((c, d) => c.sill - d.sill)
-    let bottom = 0
-    for (const gap of gaps) {
-      add(`span-${i}-${bottom}`, a, b - a, bottom, Math.max(0, gap.sill - bottom))
-      bottom = Math.max(bottom, gap.head)
-    }
-    add(`span-${i}-${bottom}`, a, b - a, bottom, height - bottom)
-  }
-  return parts
-}
+import type { PlanState, SiteSpec } from '../types'
+import { FLOOR_M, WALL_M, roomBounds, type WallPart } from './wallGeometry'
+export { FLOOR_M, WALL_M, pointInMetres, roomBounds, wallParts, type WallPart } from './wallGeometry'
 export function cutPart(part: WallPart, cut: number) {
   const bottom = part.position[1] - part.size[1] / 2
   const height = Math.max(0, Math.min(part.size[1], cut - bottom))

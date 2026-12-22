@@ -2,7 +2,7 @@ import { CityPicker } from './components/CityPicker'
 import { SunChart } from './canvas/SunChart'
 import { locationForTimeZone } from './location/timeZoneLocation'
 import { sanitizeLocation, starterLocations } from './location/locations'
-import { citySunPosition, clockLabel, normalizedCivilHour } from './location/solar'
+import { citySunPosition, clockLabel, normalizedCivilHour, citySunDay, daylightHours } from './location/solar'
 import type { ProjectLocation } from './types'
 import type { StudyScene } from './study/types'
 import { readTheme, saveTheme } from './design/themes'
@@ -12,7 +12,7 @@ import { LayoutPresetDialog } from './components/LayoutPresetDialog'
 import { TraceReview, type PendingTrace } from './components/TraceReview'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { updateOpeningDimensions } from './openingGeometry'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useDeferredValue } from 'react'
 import { AppWindow, Armchair, Check, Columns2, DoorOpen, Eraser, ImagePlus, MapPin, MousePointer2, Pencil, Redo2, RotateCcw, RotateCw, Ruler, Scissors, Sun, Trash2, Undo2 } from 'lucide-react'
 import { FloorPlan } from './canvas/FloorPlan'
 import { RenderGallery } from './canvas/RenderGallery'
@@ -26,11 +26,13 @@ import { clearInvalidStatements, parseLengthMetres, recalibratePlan, setRoomSize
 import { prepareFurnitureReplacement, type FurnitureChoice } from './canvas/furnitureReplacement'
 import { removeRoomFromPlan, eraseAt, trimAt, trimOverlaps, trimPreviewAt, type TrimCut } from './canvas/editing'
 import { useCarry } from './canvas/useCarry'
+import { sunHourSwatches, type FloorSun, type SunView } from './canvas/floorSunCanvas'
+import { floorGrid, floorSunMinutes, sunnyFloor } from './analysis/floorSun'
 import { useMediaQuery } from './useMediaQuery'
 import { findFurniturePlacement, furnitureBounds, moveFurnitureTo, rotateFurnitureAtCentre } from './canvas/furniturePlacement'
 import { generateConceptPhoto } from './concept/generateConcept'
 import { getQuotaRemaining, getSavedConceptImages } from './concept/renderQuota'
-import { calibrateSiteFromRoom, defaultSite, furnitureCatalog, furnitureDoorConflicts, furnitureLabelFor, furnitureRectFor, furnitureSpecFor, roomAreaFor, roomOverlaps, siteOf, sunPatches } from './plan'
+import { calibrateSiteFromRoom, defaultSite, furnitureCatalog, furnitureDoorConflicts, furnitureLabelFor, furnitureRectFor, furnitureSpecFor, roomAreaFor, roomOverlaps, siteOf } from './plan'
 import { interiorBoq } from './boq/interiorBoq'
 import { tracePlanFromImage } from './concept/tracePlan'
 import type { SiteSpec } from './types'
@@ -299,8 +301,22 @@ function App() {
   const budget = useMemo(() => calculateChinaApartmentBudget(plan), [plan])
   const site = useMemo<SiteSpec>(() => siteOf(plan), [plan])
   const sun = useMemo(() => citySunPosition(projectLocation, day, hour, studyYear), [projectLocation, day, hour, studyYear])
-  const patches = useMemo(() => sunPatches(plan, sun.azimuth, sun.altitude), [plan, sun.azimuth, sun.altitude])
-  const directSunM2 = Math.min(budget.area, patches.reduce((sum, patch) => sum + patch.areaM2, 0))
+  const [sunView, setSunView] = useState<SunView>('now')
+  const [sunPlaying, setSunPlaying] = useState(false)
+  /** One moment, standing still: before a picture is taken or the time is set by hand. */
+  const settleSun = useCallback(() => { setSunPlaying(false); setSunView('now') }, [])
+  const chooseHour = useCallback((next: number) => { settleSun(); setHour(next) }, [settleSun])
+  // Traced from a deferred copy: dragging a wall must never wait for the sun.
+  const { rooms: litRooms, openings: litOpenings, site: litSite } = useDeferredValue(plan)
+  const sunGrid = useMemo(() => floorGrid({ rooms: litRooms, openings: litOpenings, site: litSite }), [litRooms, litOpenings, litSite])
+  const sunNow = useMemo<FloorSun>(() => ({ grid: sunGrid, view: 'now', minutes: floorSunMinutes(sunGrid, [{ ...sun, minutes: 1 }]) }), [sunGrid, sun])
+  // Hours of sun show only where the dock's switch and legend are on screen.
+  const showsSunDay = sunView === 'day' && (view === 'spatial' || (view === 'plan' && mode === 'light' && valueLens === 'off'))
+  const sunDay = useMemo<FloorSun | null>(() => showsSunDay ? { grid: sunGrid, view: 'day', minutes: floorSunMinutes(sunGrid, citySunDay(projectLocation, day, studyYear, 5)) } : null, [showsSunDay, sunGrid, projectLocation, day, studyYear])
+  const sunlitNow = useMemo(() => sunnyFloor(sunGrid, sunNow.minutes, 1), [sunGrid, sunNow])
+  const sunnyTwoHoursM2 = useMemo(() => sunDay && sunnyFloor(sunGrid, sunDay.minutes, 120).areaM2, [sunGrid, sunDay])
+  const daylight24 = useMemo(() => daylightHours(projectLocation, day, studyYear), [projectLocation, day, studyYear])
+  const directSunM2 = sunlitNow.areaM2
   const heatFlow = useMemo(
     () => heatFlowSnapshot({ plan, sunAzimuth: sun.azimuth, sunAltitude: sun.altitude, outsideC }),
     [outsideC, plan, sun.altitude, sun.azimuth],
@@ -1538,9 +1554,19 @@ function App() {
     <ScienceDock
       heat={heatFlow}
       directSunM2={directSunM2}
-      floorAreaM2={budget.area}
+      floorAreaM2={sunGrid.floorM2}
+      daylight={daylight24}
+      sunView={sunView}
+      setSunView={setSunView}
+      sunnyTwoHoursM2={sunnyTwoHoursM2}
+      swatches={sunHourSwatches(theme)}
+      year={studyYear}
       hour={hour}
-      setHour={setHour}
+      setHour={chooseHour}
+      tickHour={setHour}
+      playing={sunPlaying}
+      setPlaying={setSunPlaying}
+      cellM={sunGrid.cellW}
       day={day}
       setDay={setDay}
       outsideC={outsideC}
@@ -1554,9 +1580,9 @@ function App() {
       variant="time"
       heat={heatFlow}
       directSunM2={directSunM2}
-      floorAreaM2={budget.area}
+      floorAreaM2={sunGrid.floorM2}
       hour={hour}
-      setHour={setHour}
+      setHour={chooseHour}
       day={day}
       setDay={setDay}
       outsideC={outsideC}
@@ -1575,6 +1601,7 @@ function App() {
     <Suspense fallback={<div className="spatial-note">Loading 3D…</div>}>
       <Spatial3D
         chrome={chrome}
+        dayOfSun={chrome === 'studio' ? sunDay : null}
         theme={theme}
         plan={catalogPreviewPlan}
         previewingFurniture={catalogPreviewPlan !== plan}
@@ -1612,10 +1639,11 @@ function App() {
         location={projectLocation}
         projectTitle={projectTitle}
         year={studyYear}
-        onStudyTimeChange={(d: number, h: number, y: number) => { setDay(d); setHour(h); setStudyYear(y) }}
+        onStudyStart={settleSun}
+        onStudyTimeChange={(d: number, h: number, y: number) => { settleSun(); setDay(d); setHour(h); setStudyYear(y) }}
         onScenesChange={(scenes: StudyScene[]) => commit(current => ({ ...current, studyScenes: scenes.length ? scenes : undefined }), 'Save study views')}
         onRecallScene={(scene: StudyScene) => {
-          setDay(scene.day); setHour(scene.hour); setStudyYear(scene.year)
+          settleSun(); setDay(scene.day); setHour(scene.hour); setStudyYear(scene.year)
           setWalkMode(false); setTourChapterIndex(null); setSelectedRoom(null)
           if (JSON.stringify(scene.location) !== JSON.stringify(projectLocation)) commit(current => ({ ...current, location: scene.location }), 'Recall study location')
         }}
@@ -1769,7 +1797,8 @@ function App() {
                 sketchUrl={sketchUrl}
                 showSun={mode === 'light' || valueLens === 'shade'}
                 sunAngle={sun.azimuth}
-                sunPatchList={mode === 'light' || valueLens === 'shade' ? patches : []}
+                floorSun={mode === 'light' || valueLens === 'shade' ? sunDay ?? sunNow : null}
+                theme={theme}
                 valueLens={valueLens}
                 daylightBands={daylightBandList}
                 windRooms={windRooms}
@@ -1936,9 +1965,9 @@ function App() {
                 {!isTracing && <button className="text-button" style={{ marginLeft: 8 }} type="button" onClick={() => setTraceNote(null)}>Dismiss</button>}
               </div>
             )}
-            {mode === 'light' && view === 'plan' && (
+            {mode === 'light' && view === 'plan' && !sunDay && (
               <div className="sun-status">
-                <Sun /><span><strong>{hour > 12 ? hour - 12 : hour}:00 {hour >= 12 ? 'PM' : 'AM'}</strong><small>{sun.altitude.toFixed(0)}° altitude • {sun.azimuth.toFixed(0)}° azimuth</small></span>
+                <Sun /><span><strong>{clockLabel(hour)}</strong><small>{sun.altitude.toFixed(0)}° altitude • {sun.azimuth.toFixed(0)}° azimuth</small></span>
               </div>
             )}
             {view === 'plan' && (
@@ -2061,12 +2090,13 @@ function App() {
           onStateRoomSize={(axis, text) => stateRoomSize(room?.id ?? '', axis, text)}
           calibrateRoomFromDimension={calibrateRoomFromDimension}
           applyVariant={applyVariant}
-          patches={patches}
+          sunnyRooms={sunlitNow.rooms.flatMap(item => plan.rooms.find(candidate => candidate.id === item.id)?.name ?? [])}
+          sunFloorM2={sunGrid.floorM2}
           directSunM2={directSunM2}
           projectLocation={projectLocation}
           setProjectLocation={next => commit(current => ({ ...current, location: next }), 'Change project location')}
           hour={hour}
-          setHour={setHour}
+          setHour={chooseHour}
           day={day}
           setDay={setDay}
           setActiveTool={setActiveTool}
@@ -2148,7 +2178,7 @@ function App() {
           onSelectScenario={(scenario) => {
             setActiveScenarioId(scenario.id)
             setDay(scenario.params.day)
-            setHour(scenario.params.hour)
+            chooseHour(scenario.params.hour)
             setOutsideC(scenario.params.outsideC)
             setWindFrom(scenario.params.windFrom)
             setWindSpeed(scenario.params.windSpeed)

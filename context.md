@@ -755,3 +755,20 @@ transitive advisories remain; no Axiom pass claimed. Two novel verified lessons
 are in SecondBrain. Final receipt/context-only commit skips CI with unchanged
 application bytes. Another task's roomOptions.ts/probe changes in the shared
 checkout were excluded and preserved; do not treat them as part of this release.
+
+## One light model — 2026-12-22
+
+Design Read: a measured drawing with one source of light, read the same way in
+plan, model and figures. Reference: the sun-and-shadow study sheet of an
+architect's site analysis. Dominant element: the model; the light is the only
+accent inside it. Structural and control line weights are unchanged.
+
+The old floor-sun estimate (21.4 m², 43 %, for the sample at 10:00 on 21 Dec) is
+deleted; the trace gives 5.2 m² (11 %). Rule, limits and what was added:
+`docs/LIGHT-MODEL-2026-12-22.md`. An independent code review found eight defects
+before release (a terrace door let sun through; study pictures could carry the
+whole-day map or a moving clock; the shade lens showed unlabelled bands); all
+eight are fixed. An independent visual review then found the plan's bands did not
+match their legend, the map had no visible title and choosing it moved the
+screen; those are fixed and guarded in `e2e/sun-model.spec.ts`. 700 unit and 414
+browser checks pass locally.

@@ -7,10 +7,10 @@ import type { StudyCapture, StudyScene, StudySettings, StudyTime } from './types
 import { StudyDialog, StudySheet } from './StudySheet'
 
 const previewId = (scene: StudyScene) => `${scene.id}-${Date.parse(scene.capturedAt)}`
-export function StudyPanel({ plan, title, location, day, hour, year, settings, capture, restore, onScenesChange, onTimeChange, disabled }: {
+export function StudyPanel({ plan, title, location, day, hour, year, settings, capture, restore, onScenesChange, onTimeChange, onStart, disabled }: {
   plan: PlanState; title: string; location: ProjectLocation; day: number; hour: number; year: number
   settings: StudySettings; capture: (time?: StudyTime) => Promise<StudyCapture>; restore: (scene: StudyScene) => void
-  onScenesChange: (scenes: StudyScene[]) => void; onTimeChange: (day: number, hour: number, year: number) => void; disabled: boolean
+  onScenesChange: (scenes: StudyScene[]) => void; onTimeChange: (day: number, hour: number, year: number) => void; onStart: () => void; disabled: boolean
 }) {
   const [open, setOpen] = useState(false), [sheet, setSheet] = useState<StudyCapture | null>(null)
   const [previews, setPreviews] = useState(readPreviews)
@@ -60,7 +60,7 @@ export function StudyPanel({ plan, title, location, day, hour, year, settings, c
   }
   const date = new Date(Date.UTC(year, 0, day)).toISOString().slice(0, 10)
   return <>
-    <div className="study-launchers"><button type="button" disabled={disabled || busy} onClick={() => setOpen(true)}>Saved views</button><button type="button" disabled={disabled || busy} onClick={showSheet}>{busy && !open ? 'Preparing…' : 'Study sheet'}</button></div>
+    <div className="study-launchers"><button type="button" disabled={disabled || busy} onClick={() => { onStart(); setOpen(true) }}>Saved views</button><button type="button" disabled={disabled || busy} onClick={() => { onStart(); void showSheet() }}>{busy && !open ? 'Preparing…' : 'Study sheet'}</button></div>
     {open && <StudyDialog label="Saved study views" close={() => { if (!busy) setOpen(false) }}>
       <div className="study-dialog-controls"><strong>Saved study views</strong><button type="button" disabled={busy} onClick={() => setOpen(false)}>Close saved views</button></div>
       <p>Save a viewpoint and its sun settings. Previews record the drawing at capture time; opening a view uses your current drawing.</p>

@@ -97,7 +97,7 @@ export const WASTE = {
   none: 0,
 } as const
 
-const WET_KINDS = new Set(['bathroom', 'kitchen'])
+export const WET_KINDS: ReadonlySet<string> = new Set(['bathroom', 'kitchen'])
 const WET_WALL_TILE_HEIGHT = 1.5 // m of tiled wall in wet rooms
 
 /** Clear width and depth between inner wall faces. */

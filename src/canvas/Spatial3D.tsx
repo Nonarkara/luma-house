@@ -14,6 +14,8 @@ import * as THREE from 'three'
 const WIREFILL_OPACITY = 0.18
 const WIREEDGE_COLOR = '#0e1014' // Axiom ink
 const WIREFILL_COLOR = '#faf7f1' // Axiom paper
+/** Solid view: plaster walls, timber doors, clear glass. Illustrative, not a specification. */
+const SOLID = { wall: '#ece8de', door: '#8d6240', glass: '#a9c6d2' }
 import { furnitureLabelFor, furnitureRectFor, furnitureSpecFor, MODEL_WALL_THICKNESS_M, roomHeight, siteOf, sunVector, TERRACE_SLAB_M } from '../plan'
 import type { Furniture, FurnitureKind, Opening, PlanState, Room, SiteSpec } from '../types'
 import { windFlowPotential } from '../analysis'
@@ -21,13 +23,16 @@ import type { Compass } from '../analysis'
 import type { CameraWaypoint } from '../tour/guidedTour'
 import { nextWalkPosition } from './walkNavigation'
 import { openingDimensions } from '../openingGeometry'
-import { solarShadowCamera, windowSunRay } from './solarScene'
+import { clearSkyLight, solarShadowCamera, windowSunRay } from './solarScene'
+import { finishTexture, floorFinish } from './floorFinish'
+import { paintFloorSun, type FloorSun } from './floorSunCanvas'
 import { Roof3D } from './Roof3D'
 import { ROOF_STYLES, type RoofStyle } from './roofGeometry'
 import type { OrbitControls as OrbitControl } from 'three-stdlib'
 import { CameraRig } from '../study/CameraRig'
 import { StudyPanel } from '../study/StudyPanel'
 import { cutPart, modelBounds, physicalGeometryKey, wallParts } from '../study/geometry'
+import { ceilingSlab, doorLeaf, type WallPart } from '../study/wallGeometry'
 import type { DisplayStyle, ReadyStudyCapture, StudyCamera, StudyScene, StudySettings, StudyTime } from '../study/types'
 import { captureWhenReady } from '../study/capture'
 import type { ProjectLocation } from '../types'
@@ -142,7 +147,7 @@ function Wall({
       {visibleHeight > 0 && <mesh position={[position[0], cut.y, position[2]]} receiveShadow onClick={onClick}>
       <boxGeometry args={[size[0], visibleHeight, size[2]]} />
       <meshStandardMaterial
-        color={wireframe || architectural ? WIREFILL_COLOR : '#dfe0da'}
+        color={wireframe || architectural ? WIREFILL_COLOR : SOLID.wall}
         roughness={0.9}
         metalness={0}
         emissive="#f59e0b"
@@ -153,7 +158,7 @@ function Wall({
       />
       {(wireframe || architectural) && <Edges color={edgeColor} threshold={1} lineWidth={architectural ? 1.4 : 1} />}
     </mesh>}
-      {architectural && cut.capped && <mesh position={[position[0], sectionHeight! + 0.002, position[2]]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => {}}>
+      {!wireframe && cut.capped && <mesh position={[position[0], sectionHeight! + 0.002, position[2]]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => {}}>
         <planeGeometry args={[size[0], size[2]]} />
         <meshBasicMaterial color={edgeColor} side={THREE.DoubleSide} />
         <Edges color={edgeColor} lineWidth={2.5} />
@@ -163,6 +168,32 @@ function Wall({
 }
 
 type Footprint = ReturnType<typeof roomFootprint>
+
+/** A floor in the finish its room is billed for, at the finish's real size. */
+function FinishMaterial({ room, width, depth }: { room: Room; width: number; depth: number }) {
+  const texture = useMemo(() => finishTexture(floorFinish(room.kind), width, depth), [room.kind, width, depth])
+  useEffect(() => () => texture.dispose(), [texture])
+  // Box faces run +x, -x, +y, -y, +z, -z: only the top is walked on.
+  return <>{[0, 1, 2, 3, 4, 5].map(face => <meshStandardMaterial key={face} attach={`material-${face}`} map={face === 2 ? texture : null} color={face === 2 ? '#ffffff' : SOLID.wall} roughness={0.85} metalness={0} />)}</>
+}
+
+/** Hours of direct sun over the day, painted on the floor in place of one moment's light. */
+function DayOfSun({ sun, site, theme }: { sun: FloorSun; site: SiteSpec; theme: StudioTheme }) {
+  const invalidate = useThree(state => state.invalidate)
+  const texture = useMemo(() => {
+    const canvas = document.createElement('canvas')
+    paintFloorSun(canvas, sun, theme)
+    const map = new THREE.CanvasTexture(canvas)
+    map.colorSpace = THREE.SRGBColorSpace
+    map.generateMipmaps = false; map.minFilter = THREE.LinearFilter
+    return map
+  }, [sun, theme])
+  useLayoutEffect(() => { invalidate(); return () => { texture.dispose(); invalidate() } }, [texture, invalidate])
+  return <mesh position={[0, FLOOR_THICKNESS + 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => {}}>
+    <planeGeometry args={[site.w, site.h]} />
+    <meshBasicMaterial map={texture} transparent toneMapped={false} depthWrite={false} />
+  </mesh>
+}
 
 function SegmentedWall({ compass, room, plan, emissiveIntensity, onClick, wireframe, edgeColor, sectionHeight, architectural }: {
   compass: Compass; room: Room; plan: PlanState; emissiveIntensity: number
@@ -198,7 +229,7 @@ export function RoomVolume({
   edgeColor: string
 }) {
   const footprint = useMemo(() => roomFootprint(room, site), [room, site])
-  const fullHeight = roomHeight(room)
+  const ceiling = useMemo(() => ceilingSlab(room, site), [room, site])
 
   const handleSelect = useCallback(
     (event: ThreeEvent<MouseEvent>) => {
@@ -216,24 +247,20 @@ export function RoomVolume({
         onClick={handleSelect}
       >
         <boxGeometry args={[footprint.width, TERRACE_THICKNESS, footprint.depth]} />
-        <meshStandardMaterial
-          color={wireframe || architectural ? WIREFILL_COLOR : '#23262d'}
-          roughness={0.9}
-          metalness={0}
-          transparent={false}
-          opacity={1}
-        />
+        {wireframe || architectural
+          ? <meshStandardMaterial color={WIREFILL_COLOR} roughness={0.9} metalness={0} />
+          : <FinishMaterial room={room} width={footprint.width} depth={footprint.depth} />}
         {(wireframe || architectural) && <Edges color={edgeColor} threshold={1} lineWidth={architectural ? 1.3 : 1} />}
       </mesh>
     )
   }
 
-  const emissiveIntensity = isSelected ? 0.12 : 0
+  const emissiveIntensity = isSelected ? 0.07 : 0
 
   return (
     <group>
-      <mesh position={[footprint.cx, FLOOR_THICKNESS + fullHeight + 0.05, footprint.cz]} castShadow raycast={() => {}}>
-        <boxGeometry args={[footprint.width, 0.1, footprint.depth]} />
+      <mesh position={ceiling.position} castShadow raycast={() => {}}>
+        <boxGeometry args={ceiling.size} />
         <meshBasicMaterial colorWrite={false} depthWrite={false} />
       </mesh>
       <mesh
@@ -242,13 +269,9 @@ export function RoomVolume({
         onClick={handleSelect}
       >
         <boxGeometry args={[footprint.width, FLOOR_THICKNESS, footprint.depth]} />
-        <meshStandardMaterial
-          color={wireframe || architectural ? WIREFILL_COLOR : (room.kind === 'bathroom' ? '#2a2c30' : '#1b1e24')}
-          roughness={0.9}
-          metalness={0}
-          transparent={false}
-          opacity={1}
-        />
+        {wireframe || architectural
+          ? <meshStandardMaterial color={WIREFILL_COLOR} roughness={0.9} metalness={0} />
+          : <FinishMaterial room={room} width={footprint.width} depth={footprint.depth} />}
         {(wireframe || architectural) && <Edges color={edgeColor} threshold={1} lineWidth={architectural ? 1.3 : 1} />}
       </mesh>
       {(['N', 'S', 'W', 'E'] as Compass[]).map((compass) => (
@@ -269,18 +292,27 @@ export function RoomVolume({
   )
 }
 
-export function OpeningPanel({ opening, site, wireframe, edgeColor, architectural, sectionHeight }: { opening: Opening; site: SiteSpec; wireframe: boolean; edgeColor: string; architectural: boolean; sectionHeight: number }) {
+export function OpeningPanel({ opening, leaf, plain = false, site, wireframe, edgeColor, architectural, sectionHeight }: { /** A closed outside door: it stops the sun at full height, above the section cut too. */ leaf?: WallPart | null; /** Wood is close to the deepest hour band, so doors go plain beside the map. */ plain?: boolean; opening: Opening; site: SiteSpec; wireframe: boolean; edgeColor: string; architectural: boolean; sectionHeight: number }) {
   const { mx, mz } = toMeters(opening.x, opening.y, site)
   const isWindow = opening.type === 'window'
   const { width, height: fullHeight, sill } = openingDimensions(opening)
   const height = Math.max(0, Math.min(fullHeight, sectionHeight - FLOOR_THICKNESS - sill))
-  if (height <= 0) return null
+  const caster = leaf && <mesh position={leaf.position} castShadow raycast={() => {}}>
+    <boxGeometry args={leaf.size} />
+    <meshBasicMaterial colorWrite={false} depthWrite={false} />
+  </mesh>
+  if (height <= 0) return caster || null
   const y = FLOOR_THICKNESS + sill + height / 2
+  const drawn = wireframe || architectural
+  // Glass and door leaves sit inside the wall; the drawing styles keep the full reveal.
+  const thickness = drawn ? WALL_THICKNESS : isWindow ? 0.03 : 0.05
   const size: [number, number, number] =
-    opening.rotation === 0 ? [width, height, WALL_THICKNESS] : [WALL_THICKNESS, height, width]
-  const color = isWindow ? '#38444d' : '#8a4c16'
+    opening.rotation === 0 ? [width, height, thickness] : [thickness, height, width]
+  const color = isWindow ? SOLID.glass : plain ? SOLID.wall : SOLID.door
 
   return (
+    <>
+    {caster}
     <mesh position={[mx, y, mz]}>
       <boxGeometry args={size} />
       <meshStandardMaterial
@@ -289,11 +321,10 @@ export function OpeningPanel({ opening, site, wireframe, edgeColor, architectura
         metalness={0}
         transparent={wireframe || isWindow}
         opacity={wireframe ? WIREFILL_OPACITY : (isWindow ? 0.42 : 1)}
-        emissive={isWindow ? '#f59e0b' : '#000000'}
-        emissiveIntensity={isWindow ? 0.06 : 0}
       />
       {(wireframe || architectural) && <Edges color={edgeColor} threshold={1} lineWidth={1} />}
     </mesh>
+    </>
   )
 }
 
@@ -392,20 +423,22 @@ export function SunLight({ azimuth, altitude, site, shadows, geometryKey }: { az
   }, [geometryKey, azimuth, altitude, shadows, invalidate])
   const direction = useMemo(() => sunVector(azimuth, altitude), [azimuth, altitude])
   const isNight = altitude <= 0
+  const sky = clearSkyLight(altitude)
   const shadow = solarShadowCamera(site)
   const distance = shadow.distance
   const position: [number, number, number] = [direction.x * distance, direction.y * distance, direction.z * distance]
 
   return (
     <>
-      <ambientLight intensity={0.35} />
+      <hemisphereLight args={[sky.sky.color, sky.sky.ground, sky.sky.intensity]} />
       <directionalLight
         ref={light}
         shadow-autoUpdate={false}
         position={position}
-        intensity={isNight ? 0 : 2.2}
+        intensity={sky.sun.intensity}
+        color={sky.sun.color}
         castShadow={!isNight && shadows}
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0001}
         shadow-normalBias={0.025}
         shadow-camera-near={0.1}
@@ -422,10 +455,12 @@ export function SunLight({ azimuth, altitude, site, shadows, geometryKey }: { az
 function HeightHandle({
   room,
   site,
+  color,
   onSetWallHeight,
 }: {
   room: Room
   site: SiteSpec
+  color: string
   onSetWallHeight: (roomId: string, height: number) => void
 }) {
   const footprint = useMemo(() => roomFootprint(room, site), [room, site])
@@ -444,17 +479,11 @@ function HeightHandle({
     [onSetWallHeight, room.id],
   )
 
-  const step = useCallback(
-    (delta: number) => {
-      onSetWallHeight(room.id, clampHeight(roomHeight(room) + delta))
-    },
-    [onSetWallHeight, room],
-  )
-
   return (
     <group position={[footprint.cx, height, footprint.cz]}>
       <PivotControls
         activeAxes={[false, true, false]}
+        axisColors={[color, color, color]}
         disableRotations
         disableScaling
         depthTest={false}
@@ -462,16 +491,6 @@ function HeightHandle({
         onDragStart={handleDragStart}
         onDrag={handleDrag}
       />
-      <Html center position={[0, 0.6, 0]}>
-        <div className="spatial-chip">
-          <strong>{room.name}</strong>
-          <span>{height.toFixed(2)} m</span>
-          <div className="spatial-chip-controls">
-            <button type="button" onClick={() => step(-HEIGHT_STEP)} aria-label="Lower wall height">−</button>
-            <button type="button" onClick={() => step(HEIGHT_STEP)} aria-label="Raise wall height">+</button>
-          </div>
-        </div>
-      </Html>
     </group>
   )
 }
@@ -598,10 +617,10 @@ export default function Spatial3D({
   onOpenScenarios,
   windFrom = 180,
   windSpeed = 3,
-  projectTitle, location, year, onScenesChange, onRecallScene, onStudyTimeChange,
+  projectTitle, location, year, onScenesChange, onRecallScene, onStudyTimeChange, onStudyStart,
   previewingFurniture = false, onReplaceFurniture, trialControls, footer,
   selectedFurniture, onSelectFurniture, onMoveFurniture, onRotateFurniture, onDuplicateFurniture, onDeleteFurniture, onOpenFurnitureCatalog,
-  chrome = 'studio',
+  chrome = 'studio', dayOfSun = null,
 
 }: {
   projectTitle: string
@@ -609,6 +628,8 @@ export default function Spatial3D({
   year: number
   onScenesChange: (scenes: StudyScene[]) => void
   onRecallScene: (scene: StudyScene) => void
+  /** A picture is about to be taken: hold one moment of light. */
+  onStudyStart: () => void
   onStudyTimeChange: (day: number, hour: number, year: number) => void
   trialControls?: import('react').ReactNode
   /** The live sun + heat snapshot, carried on the same surface as the state. */
@@ -642,6 +663,8 @@ export default function Spatial3D({
    * Spatial view, where the task it belongs to is done.
    */
   chrome?: 'studio' | 'picture'
+  /** Hours of sun over the day. Null shows the light at this hour. */
+  dayOfSun?: FloorSun | null
   tourWaypoint?: CameraWaypoint | null
   walkMode?: boolean
   onToggleWalkMode?: () => void
@@ -820,8 +843,8 @@ export default function Spatial3D({
       <div className="spatial-model">
       <Canvas
         shadows={{ type: THREE.PCFShadowMap }}
-        gl={{ antialias: true, preserveDrawingBuffer: true }}
-        dpr={1}
+        gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.NeutralToneMapping }}
+        dpr={[1, 2]}
         frameloop="demand"
         camera={{ position: [12, 9, 12], fov: 45 }}
         onPointerMissed={() => { onSelectRoom(null); onSelectFurniture(null) }}
@@ -859,16 +882,6 @@ export default function Spatial3D({
           <meshStandardMaterial color={colors['--studio-ground']} roughness={0.95} metalness={0} />
         </mesh>
 
-        {/* Section-cut plane — a translucent amber disc at sectionHeight that
-            signals "anything above this height is conceptually clipped". The
-            geometry below the plane stays visible; the plane is a visual
-            indicator + can be used to read interior volumes. */}
-        {!architectural && visibleCut < 4.4 && (
-          <mesh position={[0, visibleCut, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
-            <planeGeometry args={[Math.max(20, site.w + 6), Math.max(16, site.h + 6)]} />
-            <meshBasicMaterial color="#f59e0b" transparent opacity={0.18} depthWrite={false} />
-          </mesh>
-        )}
         <Grid
           position={[0, 0.005, 0]}
           args={[Math.max(20, site.w + 6), Math.max(16, site.h + 6)]}
@@ -905,7 +918,7 @@ export default function Spatial3D({
               />
             ))}
         {!ghost && plan.openings.map((opening) => (
-          <OpeningPanel key={opening.id} opening={opening} site={site} wireframe={wireframe} edgeColor={edgeColor} architectural={architectural} sectionHeight={visibleCut} />
+          <OpeningPanel plain={Boolean(dayOfSun)} key={opening.id} opening={opening} leaf={doorLeaf(plan, opening)} site={site} wireframe={wireframe} edgeColor={edgeColor} architectural={architectural} sectionHeight={visibleCut} />
         ))}
         {!ghost && plan.furniture.map(item => {
           const spec = furnitureSpecFor(item)
@@ -917,6 +930,7 @@ export default function Spatial3D({
           </SpatialFurniture>
         })}
 
+        {!ghost && dayOfSun && <DayOfSun sun={dayOfSun} site={site} theme={theme} />}
         {!ghost && showSunRays && (
           <SunRayVectors plan={plan} azimuth={sunAzimuth} altitude={sunAltitude} />
         )}
@@ -925,7 +939,7 @@ export default function Spatial3D({
         )}
         <Roof3D plan={plan} site={site} visible={showRoof && visibleCut >= Math.max(0, ...plan.rooms.map(roomHeight)) + FLOOR_THICKNESS} style={roofStyle} />
 
-        {editable && selected && <HeightHandle room={selected} site={site} onSetWallHeight={onSetWallHeight} />}
+        {editable && selected && <HeightHandle room={selected} site={site} color={colors['--studio-sienna']} onSetWallHeight={onSetWallHeight} />}
 
         <Html position={[0, 0.1, -6]} center>
           <span className="spatial-north-label">N</span>
@@ -947,7 +961,7 @@ export default function Spatial3D({
           {trialControls}
           {!picture && !ghost && !previewingFurniture && plan.furniture.length > 0 && <div className="spatial-furniture-tools" aria-label="Furniture editing">
             <select aria-label="Furniture in 3D" value={selectedFurniture ?? ''} disabled={!editable} onChange={event => onSelectFurniture(event.target.value || null)}>
-              <option value="">Select furniture</option>
+              <option value="">Furniture</option>
               {plan.furniture.map(item => <option key={item.id} value={item.id}>{furnitureLabelFor(item)}</option>)}
             </select>
             {furnitureItem && <>
@@ -958,6 +972,11 @@ export default function Spatial3D({
               <button type="button" aria-label="Remove furniture" disabled={!editable} onClick={onDeleteFurniture}>Remove</button>
             </>}
           </div>}
+          {editable && selected && !furnitureItem && <div className="spatial-wall-height" role="group" aria-label={`${selected.name} wall height`}>
+            <span><b>Walls </b><strong>{roomHeight(selected).toFixed(2)} m</strong></span>
+            <button type="button" onClick={() => onSetWallHeight(selected.id, clampHeight(roomHeight(selected) - HEIGHT_STEP))} aria-label="Lower wall height">−</button>
+            <button type="button" onClick={() => onSetWallHeight(selected.id, clampHeight(roomHeight(selected) + HEIGHT_STEP))} aria-label="Raise wall height">+</button>
+          </div>}
           {!picture && !ghost && !previewingFurniture && furnitureItem && <span className="spatial-furniture-hint" role="status">{furnitureIssues.length ? furnitureIssues.join(' · ') : 'Drag to move · arrows nudge'}</span>}
           {previewingFurniture && !trialControls && <p className="spatial-trial-notice" role="status">Replacement preview only. Apply updates the drawing and technical checks.</p>}
 
@@ -965,7 +984,7 @@ export default function Spatial3D({
             <div className="spatial-sun-hud" aria-live="polite">
               <span className="sun-orb" style={{ opacity: sunAltitude > 0 ? 1 : 0.25 }} />
               <div>
-                <strong>{picture && `${new Date(Date.UTC(year, 0, day)).toISOString().slice(0, 10)} · `}{clockLabel(hour)} · {sunAltitude.toFixed(1)}° altitude</strong>
+                <strong>{picture && `${new Date(Date.UTC(year, 0, day)).toISOString().slice(0, 10)} · `}{dayOfSun ? `Shadows at ${clockLabel(hour)}` : `${clockLabel(hour)} · ${sunAltitude.toFixed(1)}° altitude`}</strong>
                 {/* The gallery's picture says when it was taken. The city, the
                     day, the azimuth and the drawing style are the Spatial
                     view's working state, and the toolbar already names the
@@ -980,13 +999,13 @@ export default function Spatial3D({
                 {walkMode
                   ? 'Eye-level walk · click model to look · WASD moves · Esc exits · concept view has no wall collision'
                   : `${preset === 'topdown' ? 'North-up parallel view' : 'Drag to orbit'} · ${architectural ? 'cut faces filled · ' : ''}${showShadows ? 'full building in shadow model' : 'shadows off'}`}
-                {displayStyle === 'solid' && <span> · measured boxes while furniture models load, are unavailable or meet the section cut</span>}
+                {displayStyle === 'solid' && <span> · finishes illustrative · measured boxes while furniture models load or meet the cut</span>}
               </div>
             )}
           </div>
 
           <StudyPanel plan={plan} title={projectTitle} location={location} day={day} hour={hour} year={year} settings={settings}
-            capture={captureView} restore={applyScene} onScenesChange={onScenesChange} onTimeChange={onStudyTimeChange} disabled={ghost || walkMode || !!tourWaypoint || !!furniturePreview || previewingFurniture} />
+            capture={captureView} restore={applyScene} onScenesChange={onScenesChange} onTimeChange={onStudyTimeChange} onStart={onStudyStart} disabled={ghost || walkMode || !!tourWaypoint || !!furniturePreview || previewingFurniture} />
         </div>
         {footer}
       </div>

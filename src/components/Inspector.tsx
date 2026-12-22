@@ -33,7 +33,7 @@ import { IconButton, Toggle } from './ui'
 import { SizeField } from './SizeField'
 import { recalibratePlan, type SizeAxis } from '../canvas/roomSize'
 import { formatCurrency, roomAreaFor, siteOf } from '../plan'
-import type { CarbonLine, SunPatch } from '../plan'
+import type { CarbonLine } from '../plan'
 import {
   apartmentSystems,
   chinaAutomationRules as automationRules,
@@ -92,7 +92,9 @@ export interface InspectorProps {
   onStateRoomSize?: (axis: SizeAxis, text: string) => boolean
   calibrateRoomFromDimension: (axis: 'w' | 'h', knownMeters: number) => void
   applyVariant: (index: number) => void
-  patches: SunPatch[]
+  /** Rooms with direct sun at this hour, most first. */
+  sunnyRooms: string[]
+  sunFloorM2: number
   directSunM2: number
   projectLocation: ProjectLocation
   setProjectLocation: (location: ProjectLocation) => void
@@ -160,7 +162,8 @@ export const Inspector = React.memo(function Inspector({
   onStateRoomSize,
   calibrateRoomFromDimension,
   applyVariant,
-  patches,
+  sunnyRooms,
+  sunFloorM2,
   directSunM2,
   projectLocation,
   setProjectLocation,
@@ -222,7 +225,7 @@ export const Inspector = React.memo(function Inspector({
   const [calibrationError, setCalibrationError] = React.useState('')
   if (!inspectorOpen) return null
 
-  const directSunPercent = Math.round((100 * directSunM2) / Math.max(1, budget.area))
+  const directSunPercent = Math.round((100 * directSunM2) / Math.max(1, sunFloorM2))
   const brief = buildDesignBrief(plan, climateResult, styleKeywords)
   const lat = projectLocation.latitude
   const locationLabel = projectLocation.label
@@ -625,7 +628,7 @@ export const Inspector = React.memo(function Inspector({
             <div>
               <p className="eyebrow">Direct sun now</p>
               <h3>≈ {directSunM2.toFixed(1)} m² in direct light</h3>
-              <p>Estimated from {patches.length} window{patches.length === 1 ? '' : 's'} at this hour. Diffuse light not included.</p>
+              <p>Traced through the drawn windows and walls at this hour. Furniture, neighbours and diffuse light not included.</p>
             </div>
           </section>
           <SunChart location={projectLocation} latitude={lat} day={day} hour={hour} locationLabel={locationLabel} />
@@ -691,9 +694,9 @@ export const Inspector = React.memo(function Inspector({
           <section className="insight-card">
             <CloudSun />
             <div>
-              {patches.length > 0 ? (
+              {sunnyRooms.length > 0 ? (
                 <>
-                  <strong>Sun reaches {new Set(patches.map((patch) => patch.roomId)).size} room(s)</strong>
+                  <strong>Sun reaches {sunnyRooms.join(', ')}</strong>
                   <p>Drag windows or change the hour to move the light.</p>
                 </>
               ) : (

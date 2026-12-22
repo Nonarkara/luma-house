@@ -2,7 +2,9 @@ import { openingDimensions } from '../openingGeometry'
 import { ArrowRight } from 'lucide-react'
 import React, { useLayoutEffect, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { furnitureCatalog, furnitureLabelFor, furnitureRectFor, furnitureSpecFor, roomAreaFor, siteOf } from '../plan'
-import type { SunPatch } from '../plan'
+import { FloorSunLayer } from './FloorSunLayer'
+import type { FloorSun } from './floorSunCanvas'
+import type { StudioTheme } from '../design/themes'
 import type { Furniture, Opening, PlanState, PlanTool, Room, RoomKind } from '../types'
 import type { DaylightBand, RoomEgressRoute, RoomWindPotential } from '../analysis'
 import { exteriorWalls } from '../analysis'
@@ -43,7 +45,8 @@ export const FloorPlan = React.memo(function FloorPlan({
   sketchUrl,
   showSun,
   sunAngle,
-  sunPatchList,
+  floorSun,
+  theme,
   valueLens,
   daylightBands,
   windRooms,
@@ -86,7 +89,9 @@ export const FloorPlan = React.memo(function FloorPlan({
   sketchUrl: string | null
   showSun: boolean
   sunAngle: number
-  sunPatchList: SunPatch[]
+  /** Traced direct sun, or null when the plan is not showing light. */
+  floorSun: FloorSun | null
+  theme: StudioTheme
   valueLens: ValueLensMode
   daylightBands: DaylightBand[]
   windRooms: RoomWindPotential[]
@@ -224,27 +229,9 @@ export const FloorPlan = React.memo(function FloorPlan({
             </svg>
           )}
           <div className="north-mark" aria-label="North points upward"><ArrowRight /> <span>N</span></div>
+          {floorSun && <FloorSunLayer sun={floorSun} theme={theme} />}
           {showSun && (
             <svg className="sun-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" aria-hidden="true">
-              {Array.from(new Set(sunPatchList.map((patch) => patch.roomId))).map((roomId) => {
-                const litRoom = plan.rooms.find((item) => item.id === roomId)
-                if (!litRoom) return null
-                return (
-                  <clipPath key={roomId} id={`clip-${roomId}`}>
-                    <rect x={litRoom.x} y={litRoom.y} width={litRoom.w} height={litRoom.h} />
-                  </clipPath>
-                )
-              })}
-              {sunPatchList.map((patch) => (
-                <polygon
-                  key={patch.windowId}
-                  points={patch.polygon.map((point) => `${point.x},${point.y}`).join(' ')}
-                  fill="#f3c84a"
-                  fillOpacity="0.16"
-                  stroke="none"
-                  clipPath={`url(#clip-${patch.roomId})`}
-                />
-              ))}
               <circle cx={rayX} cy={rayY} r="2.3" fill="#f3c84a" />
             </svg>
           )}

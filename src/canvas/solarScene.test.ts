@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { OrthographicCamera, Vector3 } from 'three'
 import { buildMassing, projectIso } from './isometric'
-import { solarShadowCamera, windowSunRay } from './solarScene'
+import { clearSkyLight, solarShadowCamera, windowSunRay } from './solarScene'
 import type { PlanState } from '../types'
 
 const plan: PlanState = {
@@ -11,6 +11,15 @@ const plan: PlanState = {
   furniture: [], systems: { solar: false, climate: false, lighting: false, insulation: false },
 }
 describe('local solar scene', () => {
+  it('strengthens the sun as it climbs and leaves only sky after sunset', () => {
+    const steps = [0.5, 5, 15, 35, 80].map(altitude => clearSkyLight(altitude))
+    steps.slice(1).forEach((light, i) => expect(light.sun.intensity).toBeGreaterThanOrEqual(steps[i].sun.intensity))
+    expect(clearSkyLight(0).sun.intensity).toBe(0)
+    expect(clearSkyLight(-20).sky.intensity).toBeGreaterThan(0)
+    expect(clearSkyLight(-20).sky.intensity).toBeLessThan(clearSkyLight(30).sky.intensity)
+    for (const light of steps) expect([light.sun.color, light.sky.color, light.sky.ground].every(c => /^#[0-9a-f]{6}$/.test(c))).toBe(true)
+  })
+
   it('projects both sides of a calibrated site into a finite shadow map', () => {
     for (const site of [plan.site!, { w: 80, h: 30, unit: 1 }]) {
       const s = solarShadowCamera(site)

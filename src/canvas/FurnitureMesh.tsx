@@ -111,7 +111,7 @@ export default function FurniturePieceView({
     <mesh position={[0, height / 2, 0]}>
       <boxGeometry args={[widthM, height, depthM]} />
       <meshStandardMaterial
-        color={wireframe || architectural ? WIREFILL_COLOR : '#8b8f98'}
+        color={wireframe || architectural ? WIREFILL_COLOR : '#c4bcad'}
         roughness={0.9}
         metalness={0}
         transparent={wireframe}
