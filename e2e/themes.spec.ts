@@ -54,8 +54,8 @@ test.describe('the appearance themes', () => {
         expect(r!.x).toBeGreaterThanOrEqual(0)
         expect(r!.x + r!.width, `${selector}: ${await button.getAttribute('aria-label')}`).toBeLessThanOrEqual(width)
         // Dense text controls hug their words on a wide screen (STYLE.md: 32px);
-        // the tool palette, the journey and every phone control keep 44px.
-        const least = width > 720 && ['.plan-room-key button', '.top-actions > button'].includes(selector) ? 32 : 44
+        // steps and tools are an icon over a word (40px); phone controls keep 44px.
+        const least = width <= 720 ? 44 : ['.plan-room-key button', '.top-actions > button'].includes(selector) ? 32 : 40
         expect(r!.height).toBeGreaterThanOrEqual(least)
         expect(r!.width).toBeGreaterThanOrEqual(least)
       }

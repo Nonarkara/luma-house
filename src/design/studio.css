@@ -85,7 +85,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .journey-rail button strong { font-weight: 400; }
 .journey-rail button.is-current { background: var(--studio-sheet); color: var(--studio-ink); border-left-color: var(--studio-sienna); }
 .journey-rail button.is-current > small, .journey-rail button.is-current > span, .journey-rail button.is-current strong { color: var(--studio-ink); }
-.journey-rail button.is-next { border-color: transparent; background: transparent; box-shadow: none; }
+.journey-rail button.is-next { background: transparent; box-shadow: none; }
 .journey-rail button.is-complete small { color: var(--studio-ink); }
 .journey-rail button.is-current.is-complete small { color: var(--studio-ink); }
 .journey-rail button.is-later { opacity: 1; }
@@ -678,7 +678,7 @@ body { overflow-y: auto; }
   min-height: 0;
   overflow: hidden;
   display: grid;
-  grid-template-columns: 64px 64px minmax(0, 1fr);
+  grid-template-columns: 56px 56px minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     "rail tools selection"
@@ -687,9 +687,9 @@ body { overflow-y: auto; }
 }
 
 /* Spatial/Renders have no plan palette; their desktop history actions are
-   already in the header. Return the unused64px track to the work surface. */
+   already in the header. Return the unused 56px track to the work surface. */
 @media (min-width: 721px) {
-  .app-shell .design-stage:not(:has(.floating-island-toolbar)) { grid-template-columns: 64px 0 minmax(0, 1fr); }
+  .app-shell .design-stage:not(:has(.floating-island-toolbar)) { grid-template-columns: 56px 0 minmax(0, 1fr); }
   .app-shell .canvas-tools:not(:has(.floating-island-toolbar)) { display: none; }
 }
 
@@ -1111,7 +1111,7 @@ body { overflow-y: auto; }
 .align-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 8; overflow: visible; }
 .align-line { stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; }
 
-/* One rule grid for the two left columns: every row 56 px, every rule shared.
+/* One rule grid for the two left columns: every row 40 px, every rule shared.
    "Room options" is the last tool, as it is on a phone, so it follows the
    palette instead of being pinned to the foot of the column: 315 px of
    nothing separated it from the tools it belongs with, and it landed in the
@@ -1119,10 +1119,10 @@ body { overflow-y: auto; }
 .app-shell .journey-rail-wrap { position: relative; }
 .app-shell .journey-progress { position: absolute; top: 0; left: 0; right: 0; z-index: 1; }
 @media (min-width: 721px) {
-  .app-shell .journey-step { height: 56px; min-height: 56px; box-sizing: border-box; }
-  .app-shell .canvas-tools .toolbar-pill-btn { height: 56px; min-height: 56px; box-sizing: border-box; border-bottom: 1px solid var(--border); }
+  .app-shell .journey-step { height: 40px; min-height: 40px; padding-block: 2px; box-sizing: border-box; border-color: var(--border); }
+  .app-shell .canvas-tools .toolbar-pill-btn { height: 40px; min-height: 40px; padding-block: 2px; box-sizing: border-box; border-bottom: 1px solid var(--border); }
   .app-shell .canvas-tools .toolbar-divider { display: none; }
-  .app-shell .canvas-tools .room-options-launch { margin-top: 0; height: 48px; min-height: 48px; box-sizing: border-box; }
+  .app-shell .canvas-tools .room-options-launch { margin-top: 0; height: 40px; min-height: 40px; padding-block: 2px; box-sizing: border-box; }
 }
 
 /* Recovery sheet. A render crash must never leave a blank page, and the
@@ -1636,3 +1636,71 @@ body { overflow-y: auto; }
 .app-shell .plan-canvas .opening:active { transform: translate(-50%, -50%); }
 .app-shell .plan-canvas .opening.rotate-90:active { transform: translate(-50%, -50%) rotate(90deg); }
 .app-shell .plan-canvas :is(.room, .furniture):active { transform: none; }
+@media (max-width: 999px) {
+  /* Where the row is too narrow to share, what is selected takes the scale's
+     place in it and gives it back. A row of its own cost the phone 52px of
+     drawing, and moved the thing under the finger. */
+  .app-shell .canvas-selection { grid-area: frame; align-self: start; z-index: 25; background: var(--studio-sheet); }
+  .canvas-selection > .furniture-chip { margin-left: 0; }
+  .app-shell .canvas-selection ~ .is-plan > :is(.scale-chip, .value-lens-launch) { visibility: hidden; }
+}
+@media (max-width: 720px) {
+  .app-shell .journey-step.is-next { border-right-color: var(--border); }
+  .app-shell .canvas-selection { height: 52px; }
+  .app-shell .canvas-selection .contextual-action-bar { height: 51px; min-height: 0; padding-block: 0; border-block: 0; }
+  .canvas-selection .contextual-stepper { padding-block: 0; }
+}
+/* The last tool is a tool: icon over its word, on the palette's rule grid. */
+.app-shell .canvas-tools .split-launch { flex-direction: column; justify-content: center; gap: 2px; height: 40px; min-height: 40px; padding: 2px 0; box-sizing: border-box; border-width: 0 0 1px; line-height: 1.1; white-space: nowrap; }
+.app-shell .canvas-tools .room-options-launch { border-bottom: 1px solid var(--border); }
+.app-shell .canvas-tools .split-launch svg { flex: none; width: 14px; height: 14px; }
+/* A finger is the same size at every zoom. These lived inside the zoomed sheet,
+   so at 180% a window's grip was 80px tall and a tap on the bed took the window;
+   a selected door was all handle, with no middle left to move it by. */
+.app-shell .plan-canvas { --px: calc(1px / var(--plan-zoom, 1)); }
+.app-shell .plan-canvas .opening { z-index: 6; height: calc(44 * var(--px)); min-height: 0; }
+/* What is selected is on top: its handles never reach a neighbour's door. */
+.app-shell .plan-canvas .opening.is-selected { z-index: 9; }
+/* A desk under a window is the desk; the window keeps the wall and outside it. */
+.app-shell .plan-canvas .furniture { z-index: 7; }
+.app-shell .plan-canvas .furniture::before { inset: 0; }
+.app-shell .plan-canvas .room-number { top: calc(4 * var(--px)); left: calc(4 * var(--px)); min-width: calc(20 * var(--px)); height: calc(20 * var(--px)); padding: 0 calc(4 * var(--px)); font-size: calc(12 * var(--px)); }
+.app-shell .plan-canvas .resize-handle { width: calc(44 * var(--px)); height: calc(44 * var(--px)); min-width: 0; min-height: 0; }
+.app-shell .plan-canvas :is(.handle-n, .handle-ne, .handle-nw) { top: calc(-22 * var(--px)); }
+.app-shell .plan-canvas :is(.handle-s, .handle-se, .handle-sw) { bottom: calc(-22 * var(--px)); }
+.app-shell .plan-canvas :is(.handle-e, .handle-ne, .handle-se) { right: calc(-22 * var(--px)); }
+.app-shell .plan-canvas :is(.handle-w, .handle-nw, .handle-sw) { left: calc(-22 * var(--px)); }
+.app-shell .plan-canvas .resize-handle::after { width: calc(12 * var(--px)); height: calc(12 * var(--px)); border-width: var(--px); }
+.app-shell .plan-canvas :is(.handle-n, .handle-s)::after { width: calc(24 * var(--px)); height: calc(6 * var(--px)); margin-top: calc(-3 * var(--px)); }
+.app-shell .plan-canvas :is(.handle-e, .handle-w)::after { width: calc(6 * var(--px)); height: calc(24 * var(--px)); margin-left: calc(-3 * var(--px)); }
+.app-shell .plan-canvas .opening.is-selected::after { inset: calc(50% - 8px) -4px; }
+.app-shell .plan-canvas .opening-handle { width: calc(14 * var(--px)); height: calc(14 * var(--px)); margin-top: calc(-7 * var(--px)); border-width: calc(2 * var(--px)); }
+.app-shell .plan-canvas .opening-handle.is-start { left: calc(-7 * var(--px)); }
+.app-shell .plan-canvas .opening-handle.is-end { right: calc(-7 * var(--px)); }
+.app-shell .plan-canvas .opening-handle.is-start::before { inset: calc(-15 * var(--px)) 0 calc(-15 * var(--px)) calc(-15 * var(--px)); }
+.app-shell .plan-canvas .opening-handle.is-end::before { inset: calc(-15 * var(--px)) calc(-15 * var(--px)) calc(-15 * var(--px)) 0; }
+@media (max-width: 999px) {
+  /* A selected piece brings its own drag hint; the routine orbit hint
+     gives it the row. A note about what the picture leaves out always stays. */
+  .spatial-bottom-bar:has(.spatial-furniture-tools button) .spatial-orbit-note.is-routine { display: none; }
+  .spatial-bottom-bar:has(.spatial-furniture-tools button) { row-gap: 2px; padding-block: 3px; }
+}
+/* A selected room's handles stand above windows and furniture, or a wall with a
+   window in its middle could not be pulled. The room itself makes no layer of
+   its own, so its floor stays under what stands on it. Edge handles reach into
+   the room; the outside of the wall is still the window's. */
+.app-shell .plan-canvas .room.is-selected { z-index: auto; }
+.app-shell .plan-canvas .resize-handle { z-index: 10; }
+.app-shell .plan-canvas .handle-n { clip-path: inset(calc(14 * var(--px)) 0 0 0); }
+.app-shell .plan-canvas .handle-s { clip-path: inset(0 0 calc(14 * var(--px)) 0); }
+.app-shell .plan-canvas .handle-e { clip-path: inset(0 calc(14 * var(--px)) 0 0); }
+.app-shell .plan-canvas .handle-w { clip-path: inset(0 0 0 calc(14 * var(--px))); }
+@media (min-width: 721px) and (max-width: 999px) {
+  /* The hour is on the slider below; the piece's tools need this row whole. */
+  .spatial-bottom-bar:has(.spatial-furniture-tools button) .spatial-sun-hud { display: none; }
+  .spatial-bottom-bar:has(.spatial-furniture-tools button) > .spatial-state:not(:has(.spatial-orbit-note:not(.is-routine))) { display: none; }
+  .spatial-furniture-tools > span { display: none; }
+}
+@media (max-width: 374px) {
+  .spatial-bottom > .science-dock .science-metric > svg { display: none; }
+}

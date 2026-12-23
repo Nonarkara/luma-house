@@ -97,13 +97,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
           aria-label="Layout presets"
         >
           <Sparkles className="toolbar-pill-icon" aria-hidden="true" />
-          {/* The long form is the desktop's, where the column is wide enough
-              for it; the phone says "Presets", which is the dialog's own word
-              and fits on one line. */}
-          <span className="toolbar-pill-label">
-            <span className="is-wide">Layout preset</span>
-            <span className="is-narrow">Presets</span>
-          </span>
+          <span className="toolbar-pill-label">Presets</span>
         </button>
       )}
     </div>

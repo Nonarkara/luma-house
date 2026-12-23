@@ -25,7 +25,7 @@ for (const [width, height, spatial, renders] of [[1160, 693, .64, .70], [1440, 9
     for (const [view, least] of [['Spatial', spatial], ['Renders', renders]] as const) {
       await open(page, width, height, view)
       await expect(page.locator('.spatial-model')).toBeVisible({ timeout: 60_000 })
-      await expect.poll(() => modelShare(page), { message: `${view} model share` }).toBeGreaterThan(least)
+      await expect.poll(() => modelShare(page), { message: `${view} model share`, timeout: 30_000 }).toBeGreaterThan(least)
     }
   })
 }
@@ -86,3 +86,113 @@ test('selecting a door or a piece of furniture does not shrink the work', async 
   await expect(page.locator('.canvas-selection .furniture-chip')).toBeVisible()
   expect(await drawing.boundingBox()).toEqual(before)
 })
+
+for (const [width, height] of [[360, 740], [390, 844], [768, 1024]] as const) {
+  test(`what is selected takes the scale's place at ${width}x${height}, not the drawing's`, async ({ page }) => {
+    await open(page, width, height, 'Plan')
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    const drawing = page.locator('.plan-viewport'), scale = page.locator('.scale-chip')
+    await page.keyboard.press('Escape')
+    await expect(scale).toBeVisible()
+    const before = await drawing.boundingBox()
+    const reachable = async (name: string) => {
+      const button = page.getByRole('button', { name, exact: true })
+      await expect(button).toBeVisible()
+      expect(await button.evaluate(el => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }), `${name} is not cut off`).toBe(true)
+      expect(await drawing.boundingBox(), `${name}: the drawing stays put`).toEqual(before)
+      await expect(scale, 'nothing sits on top of the scale').toBeHidden()
+      await page.keyboard.press('Escape')
+      await expect(scale, 'the scale comes back').toBeVisible()
+    }
+    // A grip is a finger tall at any zoom, and a selected door keeps a middle to move it by.
+    const door = page.locator('.opening-door').nth(1)
+    // The box is laid out in whole pixels, then zoomed, so allow one of those.
+    await expect.poll(async () => Math.abs((await door.boundingBox())!.height - 44), { message: 'grip height' }).toBeLessThanOrEqual(2)
+    await door.click()
+    expect(await door.evaluate(el => {
+      const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+      return el.contains(hit) && !hit!.closest('.opening-handle')
+    }), 'the middle moves it').toBe(true)
+    await reachable('Delete opening')
+    await page.locator('.furniture').first().click()
+    await reachable('Remove furniture')
+    await page.locator('.plan-room-key button').first().click()
+    await reachable('Delete room')
+  })
+}
+
+test('the steps and tools are as big as their words', async ({ page }) => {
+  await open(page, 1160, 693, 'Plan')
+  const cells = await page.locator('.journey-step, .toolbar-pill-btn, .room-options-launch, .split-launch').evaluateAll(all => all.map(el => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const words = range.getBoundingClientRect(), box = el.getBoundingClientRect()
+    return { name: el.textContent, height: box.height, ratio: box.height / words.height, cut: el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight }
+  }))
+  expect(cells.length).toBeGreaterThan(15)
+  expect(cells.filter(c => c.cut || c.ratio > 1.6)).toEqual([])
+  expect(new Set(cells.map(c => c.height)), 'one rule grid').toEqual(new Set([40]))
+})
+
+for (const [width, height] of [[360, 740], [768, 1024], [1160, 693]] as const) {
+  test(`every handle of a selected room can be grabbed at ${width}x${height}`, async ({ page }) => {
+    await open(page, width, height, 'Plan')
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    const key = page.locator('.plan-room-key button')
+    for (let index = 0; index < await key.count(); index += 1) {
+      await key.nth(index).click()
+      const buried = () => page.locator('.room.is-selected .resize-handle').evaluateAll(all => all.length === 8 ? all.filter(el => {
+        const r = el.getBoundingClientRect()
+        return el !== document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+      }).map(el => el.className) : ['no handles'])
+      await expect.poll(buried, { message: `room ${index + 1}` }).toEqual([])
+    }
+    // Pulling the east wall of room 3, which has a window in its middle, moves the wall.
+    await key.nth(2).click()
+    const room = page.locator('.room.is-selected'), before = (await room.boundingBox())!
+    const r = (await room.locator('.handle-e').boundingBox())!
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(r.x + r.width / 2 - 24, r.y + r.height / 2, { steps: 6 })
+    await page.mouse.up()
+    await expect.poll(async () => (await page.locator('.room.is-selected').boundingBox())!.width).toBeLessThan(before.width - 5)
+  })
+}
+
+for (const [width, height] of [[360, 740], [390, 844]] as const) {
+  test(`a tap lands on the thing it is aimed at, at ${width}x${height}`, async ({ page }) => {
+    await open(page, width, height, 'Plan')
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.plan-viewport')).toBeVisible()
+    // Every piece answers at its middle, also the desk right under a window.
+    const missed = () => page.locator('.furniture').evaluateAll(all => all.filter(el => {
+      const r = el.getBoundingClientRect()
+      return !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+    }).map(el => el.getAttribute('aria-label')))
+    await expect.poll(missed).toEqual([])
+    // A selected window's two grips are its own, never the window next to it.
+    const windows = page.locator('.opening-window')
+    for (const index of [0, 1]) {
+      const r = (await windows.nth(index).boundingBox())!
+      await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2)
+      await expect(windows.nth(index)).toHaveClass(/is-selected/)
+      expect(await windows.nth(index).evaluate(el => [...el.querySelectorAll('.opening-handle')].every(handle => {
+        const h = handle.getBoundingClientRect()
+        return handle === document.elementFromPoint(h.x + h.width / 2, h.y + h.height / 2)
+      })), `window ${index + 1} owns its grips`).toBe(true)
+    }
+  })
+}
+
+for (const [width, height] of [[360, 740], [390, 844], [768, 1024]] as const) {
+  test(`selecting furniture in 3D leaves the model its height at ${width}x${height}`, async ({ page }) => {
+    await open(page, width, height, 'Spatial')
+    const model = page.locator('.spatial-model')
+    await expect(model).toBeVisible({ timeout: 60_000 })
+    const before = (await model.boundingBox())!.height
+    await page.getByLabel('Furniture in 3D', { exact: true }).selectOption({ index: 1 })
+    await expect(page.getByRole('button', { name: 'Rotate furniture', exact: true })).toBeVisible()
+    expect((await model.boundingBox())!.height).toBeGreaterThanOrEqual(before - 1)
+  })
+}

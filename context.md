@@ -810,9 +810,27 @@ shrunk one by one.
   transform that centres an opening on its wall. The door jumped 40 px on press
   and the release deselected it. Pressed drawing parts now stay put.
 
-Left as they are: tools and journey cells stay 64 × 56 px, the short toast over
+Left as they are: the short toast over
 the phone plan's lower edge, and the status "Shadows at 10:00" in Whole day,
 which describes the model's shadows, not the floor map.
 
 Guard: `e2e/short-window.spec.ts`; all six fail on the previous build.
+
+### Second pass, same day
+
+- Below 1000 px a selected thing's tools take the scale's place in its row and
+  give it back. They used to add a row: the phone drawing lost 52 px and moved.
+- Journey steps and plan tools are 56 × 40 px (were 64 × 56), "Presets" on one
+  line, and the rule missing under the next step is back. Phone cells stay 44 px.
+- A door or window's grip and handles stay finger-sized at every zoom
+  (`--plan-zoom`). They were drawn inside the zoomed sheet: 80 px tall at 180%,
+  so a tap on the bed took the window above it, and a selected door was all
+  resize handle with no middle left to move it by.
+- An independent reviewer returned REVISE on this pass. Fixed: a selected
+  opening sits above its neighbours, furniture above unselected openings (the
+  desk under the window was untappable on a phone), room numbers and room
+  handles keep their size at every zoom, a selected room's handles stand above
+  windows and furniture (its second look found three walls that could not be pulled), and 3D furniture selection no longer
+  shortens the phone model. Left: the 1160 px Plan + 3D toolbar takes three
+  rows, and the dense 3D controls stay 32 px on phones (§11.12 dense groups).
 Pictures: `docs/evidence/short-window/`.

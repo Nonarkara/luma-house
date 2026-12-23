@@ -1546,6 +1546,7 @@ function App() {
 
   const viewportStyle = useMemo(() => ({
     transform: `translate(${viewport.panX}px, ${viewport.panY}px) scale(${viewport.zoom})`,
+    '--plan-zoom': viewport.zoom,
     transformOrigin: 'center center',
     transition: fitting ? 'transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1)' : undefined,
   }), [viewport.panX, viewport.panY, viewport.zoom, fitting])
