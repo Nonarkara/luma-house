@@ -65,6 +65,13 @@ test.describe('draw, furnish and inspect the same model', () => {
     await spatial(page)
     await page.getByRole('button', { name: 'Top-Down', exact: true }).click()
     const handle = page.getByRole('button', { name: 'Drag selected furniture on the floor', exact: true })
+    // The camera glides to the new view; grab the sofa where it comes to rest.
+    let last = ''
+    await expect.poll(async () => {
+      const now = JSON.stringify(await handle.boundingBox()), still = now === last
+      last = now
+      return still
+    }, { intervals: [400] }).toBe(true)
     const box = (await handle.boundingBox())!
     const shadowDraws = () => page.evaluate(() => (window as Window & { furnishingShadowDraws?: number }).furnishingShadowDraws ?? 0)
     await expect.poll(shadowDraws).toBeGreaterThan(0)
