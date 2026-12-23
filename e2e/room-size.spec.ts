@@ -226,7 +226,7 @@ test.describe('stating the real size of a room', () => {
     const size = await page.locator('.contextual-size').boundingBox()
     expect(size!.y + size!.height).toBeLessThanOrEqual(plot!.y)
     const input = await page.locator('.contextual-size').getByLabel('Quiet bedroom width in metres').boundingBox()
-    expect(input!.height, 'the figure is a real touch target').toBeGreaterThanOrEqual(44)
+    expect(input!.height, 'the figure is a real target in a dense row').toBeGreaterThanOrEqual(32)
   })
 })
 

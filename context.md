@@ -772,3 +772,47 @@ eight are fixed. An independent visual review then found the plan's bands did no
 match their legend, the map had no visible title and choosing it moved the
 screen; those are fixed and guarded in `e2e/sun-model.spec.ts`. 700 unit and 414
 browser checks pass locally.
+
+## The work gets the screen — 2026-12-23
+
+Owner, from a laptop browser window: the picture was "a thin horizontal bar"
+over bars "full of empty space". True: at 1160 × 693 the model had 51 % of the
+screen in Renders and 54 % in Spatial. Every layout gate was 720 px or taller,
+so all of them passed. **Test 1160 × 693 as well as the tall sizes.**
+
+Design Read: a drafting table, where the sheet is the table and the tools lie
+in one tray. Reference: the single control strip of a Braun hi-fi. Dominant
+element: the model or drawing. Bars that were never full were merged, not
+shrunk one by one.
+
+| Model, share of window | before | after |
+|---|---|---|
+| Renders 1160 × 693 | 51 % | 73 % |
+| Spatial 1160 × 693 | 54 % | 67 % |
+| Renders 1440 × 900 | 61 % | 79 % |
+| Spatial 1440 × 900 | 64 % | 74 % |
+| Renders 390 × 844 | 51 % | 66 % |
+| Spatial 390 × 844 | 48 % | 54 % |
+
+- Renders: pictures, hour, season, Saved views and Study sheet are one row. The
+  photo references are the fourth picture, not a full-width disclosure bar. The
+  arrows are gone because every picture is a visible tab.
+- Spatial: selection and state on one row, light and its figures on the next.
+- Plan: a selected room's size sits in the scale row, so selecting a room no
+  longer pushes the drawing down.
+- Above 720 px, text controls are 32 px high. Phones keep 44 px.
+- Phone: undo and redo share the quick-action row in the 3D views.
+- Messages appear under the 3D tools, never on a control.
+
+- Selecting furniture, a door or a window no longer adds a row; its tools sit
+  where a selected room's do. An independent reviewer found that one.
+- Older defect found on the way: `button:active { scale(.97) }` replaced the
+  transform that centres an opening on its wall. The door jumped 40 px on press
+  and the release deselected it. Pressed drawing parts now stay put.
+
+Left as they are: tools and journey cells stay 64 × 56 px, the short toast over
+the phone plan's lower edge, and the status "Shadows at 10:00" in Whole day,
+which describes the model's shadows, not the floor map.
+
+Guard: `e2e/short-window.spec.ts`; all six fail on the previous build.
+Pictures: `docs/evidence/short-window/`.

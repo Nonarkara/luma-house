@@ -993,12 +993,12 @@ export default function Spatial3D({
               </div>
             </div>
             {exportError && <p role="alert" className="spatial-orbit-note">{exportError}</p>}
-            {picture && <span className="spatial-picture-note">Local 3D · your drawing · clear-sky sun</span>}
+            {picture && <span className="spatial-picture-note">Live 3D of your drawing</span>}
             {!picture && (
               <div className="spatial-orbit-note">
                 {walkMode
                   ? 'Eye-level walk · click model to look · WASD moves · Esc exits · concept view has no wall collision'
-                  : `${preset === 'topdown' ? 'North-up parallel view' : 'Drag to orbit'} · ${architectural ? 'cut faces filled · ' : ''}${showShadows ? 'full building in shadow model' : 'shadows off'}`}
+                  : `${preset === 'topdown' ? 'North-up parallel view' : 'Drag to orbit'} · ${architectural ? 'cut faces filled · ' : ''}${showShadows ? 'full building in shadow model' : 'shadows off'} · clear-sky sun`}
                 {displayStyle === 'solid' && <span> · finishes illustrative · measured boxes while furniture models load or meet the cut</span>}
               </div>
             )}

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, LampDesk, Layers3, Moon, PanelsTopLeft, Sun } from 'lucide-react'
+import { LampDesk, Layers3, Moon, PanelsTopLeft, Sun } from 'lucide-react'
 import { siteOf } from '../plan'
 import type { PlanState, RoomKind } from '../types'
 import {
@@ -20,7 +20,7 @@ const roofFill: Record<RoomKind, string> = {
   terrace: '#6b7a6e',
 }
 
-type ViewId = 'wireframe' | 'interior' | 'joinery' | 'massing' | 'sunlit' | 'night'
+type ViewId = 'wireframe' | 'interior' | 'joinery' | 'massing' | 'sunlit' | 'night' | 'references'
 
 function MassingFrame({
   plan,
@@ -100,16 +100,18 @@ export const RenderGallery = React.memo(function RenderGallery({
   plan: PlanState
   sun: { altitude: number; azimuth: number }
   conceptImages: string[]
-  localView: React.ReactNode
+  /** The live model. It carries the gallery's one row of controls under it. */
+  localView: (bar: React.ReactNode) => React.ReactNode
   localControls: React.ReactNode
   onRequestConcept: () => void
   isRendering: boolean
   quotaLeft: number
 }) {
-  const views: Array<{ id: ViewId; title: string; note: string; icon: typeof Layers3 }> = [
-    { id: 'wireframe', title: 'Your space + light', note: 'Interactive · local · no AI call', icon: Layers3 },
-    { id: 'massing', title: 'Live 3D massing', note: 'Computed from your drawing', icon: Layers3 },
-    { id: 'sunlit', title: 'Sun direction diagram', note: `${sun.altitude.toFixed(0)}° altitude · schematic`, icon: Sun },
+  const views: Array<{ id: ViewId; tab: string; title: string; note: string; icon: typeof Layers3 }> = [
+    { id: 'wireframe', tab: 'Your space', title: 'Your space + light', note: 'Interactive · local · no AI call', icon: Layers3 },
+    { id: 'massing', tab: 'Massing', title: 'Live 3D massing', note: 'Computed from your drawing', icon: Layers3 },
+    { id: 'sunlit', tab: 'Sun diagram', title: 'Sun direction diagram', note: `${sun.altitude.toFixed(0)}° altitude · schematic`, icon: Sun },
+    { id: 'references', tab: 'Photo references', title: 'Photo references', note: 'Photos, not your drawing', icon: PanelsTopLeft },
   ]
   const references = [
     { id: 'interior', title: 'South living room', note: 'Custom elm · winter 10:00', icon: PanelsTopLeft },
@@ -121,15 +123,23 @@ export const RenderGallery = React.memo(function RenderGallery({
   const [activeIndex, setActiveIndex] = useState(0)
   const active = views[activeIndex]
   const ActiveIcon = active.icon
-  const move = (direction: number) => setActiveIndex(index => (index + direction + views.length) % views.length)
+  const live = active.id === 'wireframe'
+  // Every view is on screen as a tab, so there are no previous and next arrows.
+  const bar = <>
+    <div className="render-navigation" role="group" aria-label="Pictures">
+      {views.map((item, index) => <button key={item.id} type="button" title={`${item.title} · ${item.note}`}
+        className={index === activeIndex ? 'active' : ''} aria-pressed={index === activeIndex} onClick={() => setActiveIndex(index)}>{item.tab}</button>)}
+    </div>
+    {live && <div className="render-local-controls">{localControls}</div>}
+  </>
 
   return (
     <div className="render-gallery" aria-label="Plan-driven render gallery">
-      <div className={`render-stage ${active.id === 'wireframe' ? 'is-local-study' : ''}`}>
-        {active.id === 'wireframe' && localView}
+      <div className={`render-stage ${live ? 'is-local-study' : ''}`}>
+        {live && localView(bar)}
         {active.id === 'massing' && <MassingFrame plan={plan} sun={sun} />}
         {active.id === 'sunlit' && <MassingFrame plan={plan} sun={sun} warm />}
-        {active.id !== 'wireframe' && <div className="render-meta">
+        {(active.id === 'massing' || active.id === 'sunlit') && <div className="render-meta">
           <span><ActiveIcon /></span>
           <div>
             <small>View 0{activeIndex + 1}</small>
@@ -137,37 +147,20 @@ export const RenderGallery = React.memo(function RenderGallery({
             <em>{active.note}</em>
           </div>
         </div>}
+        {active.id === 'references' && <section className="render-references" aria-label="Photo references">
+          <div className="render-reference-choice">
+            {references.map((item, index) => {
+              const Icon = item.icon
+              return <button key={item.id} type="button" className={index === referenceIndex ? 'active' : ''} aria-pressed={index === referenceIndex} onClick={() => setReferenceIndex(index)}>
+                <Icon /><span><strong>{item.title}</strong><small>{item.note}</small></span>
+              </button>
+            })}
+            <p><strong>Reference image only.</strong> An authored interior, not a prediction of your plan: it does not change with your rooms, city or sun. Study your actual shadows in “Your space”.</p>
+          </div>
+          <img className={`concept-hero authored-interior ${reference.id}`} src={conceptImages[0] ?? './assets/shanghai-apartment-concept.png'} alt={`${reference.title} — authored reference, unrelated to the current drawing`} />
+        </section>}
       </div>
-      {/* The picture's index belongs with the pictures. It used to sit
-          under the figures, two bands away from the thing it chooses. */}
-      <div className="render-navigation">
-      <button className="render-step" type="button" onClick={() => move(-1)} aria-label="Previous view"><ChevronLeft /></button>
-      <div className="render-thumbs">
-        {views.map((item, index) => {
-          const Icon = item.icon
-          return (
-            <button key={item.id} type="button" className={index === activeIndex ? 'active' : ''} onClick={() => setActiveIndex(index)}>
-              <Icon /><span><strong>{item.title}</strong><small>{item.note}</small></span>
-            </button>
-          )
-        })}
-      </div>
-      <button className="render-step" type="button" onClick={() => move(1)} aria-label="Next view"><ChevronRight /></button>
-      </div>
-      {active.id === 'wireframe' && <div className="render-local-controls">{localControls}</div>}
-      <details className="render-references">
-        <summary>Concept references · photos, not your drawing</summary>
-        <p><strong>Reference image only.</strong> An authored interior, not a prediction of your plan: it does not change with your rooms, city or sun. Study your actual shadows in “Your space + light” above.</p>
-        <div className="render-thumbs">
-          {references.map((item, index) => {
-            const Icon = item.icon
-            return <button key={item.id} type="button" className={index === referenceIndex ? 'active' : ''} onClick={() => setReferenceIndex(index)}>
-              <Icon /><span><strong>{item.title}</strong><small>{item.note}</small></span>
-            </button>
-          })}
-        </div>
-        <img className={`concept-hero authored-interior ${reference.id}`} src={conceptImages[0] ?? './assets/shanghai-apartment-concept.png'} alt={`${reference.title} — authored reference, unrelated to the current drawing`} />
-      </details>
+      {!live && <div className="render-bar">{bar}</div>}
     </div>
   )
 })

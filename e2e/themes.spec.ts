@@ -53,8 +53,11 @@ test.describe('the appearance themes', () => {
         const r = await button.boundingBox()
         expect(r!.x).toBeGreaterThanOrEqual(0)
         expect(r!.x + r!.width, `${selector}: ${await button.getAttribute('aria-label')}`).toBeLessThanOrEqual(width)
-        expect(r!.height).toBeGreaterThanOrEqual(44)
-        expect(r!.width).toBeGreaterThanOrEqual(44)
+        // Dense text controls hug their words on a wide screen (STYLE.md: 32px);
+        // the tool palette, the journey and every phone control keep 44px.
+        const least = width > 720 && ['.plan-room-key button', '.top-actions > button'].includes(selector) ? 32 : 44
+        expect(r!.height).toBeGreaterThanOrEqual(least)
+        expect(r!.width).toBeGreaterThanOrEqual(least)
       }
     }
     await page.locator('.plan-room-key button').first().focus()

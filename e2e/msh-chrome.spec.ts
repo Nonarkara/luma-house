@@ -297,12 +297,12 @@ test.describe('the chrome of the 3D view', () => {
         expect(button.covered, `the "${button.label}" launcher is not covered in ${view}`).toBe(false)
       }
       if (view === 'Renders') {
-        const stage = (await page.locator('.render-stage').boundingBox())!
+        const stage = (await page.locator('.render-stage .spatial-model').boundingBox())!
         const nav = (await page.locator('.render-navigation').boundingBox())!
         expect(nav.y, 'gallery navigation stays below the preview').toBeGreaterThanOrEqual(stage.y + stage.height - 1)
-        await page.getByRole('button', { name: 'Next view', exact: true }).click()
+        await page.getByRole('button', { name: 'Massing', exact: true }).click()
         await expect(page.locator('.render-meta')).toContainText('Live 3D massing')
-        await page.getByRole('button', { name: 'Previous view', exact: true }).click()
+        await page.getByRole('button', { name: 'Your space', exact: true }).click()
         await expect(page.locator('.spatial3d-shell')).toBeVisible()
       }
     }

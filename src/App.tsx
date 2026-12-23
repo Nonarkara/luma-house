@@ -1767,7 +1767,29 @@ function App() {
             </div>
           </div>
 
-          {view === 'plan' && (room || selectedOpening) && (
+          {/* What is selected, and what can be done to it, has one place. */}
+          {view === 'plan' && furnitureItem && (
+            <div className="canvas-selection">
+              <div className={`furniture-chip ${furnitureConflicts.has(furnitureItem.id) ? 'is-conflict' : ''}`} role="status">
+                <span>
+                  <strong>{furnitureLabelFor(furnitureItem)}</strong>
+                  <small>
+                    {(() => {
+                      const spec = furnitureSpecFor(furnitureItem)
+                      return furnitureItem.rotated
+                        ? `${spec.d} × ${spec.w} m`
+                        : `${spec.w} × ${spec.d} m`
+                    })()}
+                    {furnitureConflicts.has(furnitureItem.id) ? ' · blocks a door swing' : ''}
+                  </small>
+                </span>
+                <IconButton label="Replace furniture" onClick={() => openCatalog(true)}><Armchair /></IconButton>
+                <IconButton label="Rotate furniture" onClick={rotateFurniture}><RotateCw /></IconButton>
+                <IconButton label="Remove furniture" onClick={deleteFurniture}><Trash2 /></IconButton>
+              </div>
+            </div>
+          )}
+          {view === 'plan' && !furnitureItem && (room || selectedOpening) && (
             <div className="canvas-selection">
               <ContextualActionBar
                 room={room}
@@ -1856,7 +1878,7 @@ function App() {
                 plan={plan}
                 sun={sun}
                 conceptImages={conceptImages}
-                localView={localSpatialView(undefined, 'picture')}
+                localView={bar => localSpatialView(bar, 'picture')}
                 localControls={!isEmpty && galleryLightControls}
                 onRequestConcept={() => void runConceptRender()}
                 isRendering={isRendering}
@@ -1972,7 +1994,7 @@ function App() {
             )}
             {view === 'plan' && (
               <div className="draw-hint" role="status" style={{ visibility: draftStroke ? 'hidden' : undefined }}>
-                <toolHint.Icon /> {toolHint.text}
+                <toolHint.Icon /> {selectedOpening && activeTool === 'select' ? 'Drag along the wall · Delete key removes' : toolHint.text}
               </div>
             )}
             {view === 'plan' && furnitureTrayOpen && (
@@ -1983,34 +2005,6 @@ function App() {
                     <small>{furnitureCatalog[kind].w} × {furnitureCatalog[kind].d} m</small>
                   </button>
                 ))}
-              </div>
-            )}
-            {view === 'plan' && furnitureItem && (
-              <div className={`furniture-chip ${furnitureConflicts.has(furnitureItem.id) ? 'is-conflict' : ''}`} role="status">
-                <span>
-                  <strong>{furnitureLabelFor(furnitureItem)}</strong>
-                  <small>
-                    {(() => {
-                      const spec = furnitureSpecFor(furnitureItem)
-                      return furnitureItem.rotated
-                        ? `${spec.d} × ${spec.w} m`
-                        : `${spec.w} × ${spec.d} m`
-                    })()}
-                    {furnitureConflicts.has(furnitureItem.id) ? ' · blocks a door swing' : ''}
-                  </small>
-                </span>
-                <IconButton label="Replace furniture" onClick={() => openCatalog(true)}><Armchair /></IconButton>
-                <IconButton label="Rotate furniture" onClick={rotateFurniture}><RotateCw /></IconButton>
-                <IconButton label="Remove furniture" onClick={deleteFurniture}><Trash2 /></IconButton>
-              </div>
-            )}
-            {view === 'plan' && selectedOpening && !furnitureItem && (
-              <div className="furniture-chip" role="status">
-                <span>
-                  <strong>{plan.openings.find((item) => item.id === selectedOpening)?.type === 'door' ? 'Door' : 'Window'}</strong>
-                  <small>Drag along the wall · Delete key removes</small>
-                </span>
-                <IconButton label="Remove opening" onClick={deleteOpening}><Trash2 /></IconButton>
               </div>
             )}
             {view === 'plan' && overlaps.size > 0 && (

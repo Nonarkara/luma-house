@@ -160,6 +160,10 @@ Two more, added on 2026-10-22 and gated by the same file:
   app-shell, and it never blocks a click. The same goes for the instruction
   line: it is a permanent row, so choosing a tool cannot re-fit the drawing.
 
+- **Test the short laptop window.** A browser on a laptop leaves about
+  1160 × 693. `e2e/short-window.spec.ts` holds the model's share of it. Merge
+  half-empty bars; do not add another row under the model.
+
 Two laws from the owner's law that are not yet automated, and so are the
 agent's job on every visual change:
 

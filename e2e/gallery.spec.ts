@@ -40,8 +40,6 @@ interface Gallery {
   bottomChrome: number
   /** The bands under the picture, in order. */
   bands: string[]
-  /** The band directly under the picture. */
-  firstBand: string | null
   widest: number
   /** The authoring console the gallery must not carry. */
   furniturePicker: number
@@ -60,8 +58,8 @@ async function measure(page: Page): Promise<Gallery> {
     // The bands under the picture, in the order a reader sees them. The
     // order is the *visual* one: a band moved by CSS is moved, and the gate
     // has to see it.
-    const bands = Array.from(gallery.children)
-      .filter(el => el !== document.querySelector('.render-stage') && el.getBoundingClientRect().height > 0)
+    const bands = Array.from(gallery.querySelectorAll('.spatial-bottom > *, .render-local-controls'))
+      .filter(el => el.getBoundingClientRect().height > 0)
       .map(el => ({ name: el.className?.toString().split(' ')[0] ?? el.tagName.toLowerCase(), top: el.getBoundingClientRect().top }))
       .sort((a, b) => a.top - b.top)
       .map(band => band.name)
@@ -79,7 +77,6 @@ async function measure(page: Page): Promise<Gallery> {
       topChrome: round(modelBox.top),
       bottomChrome: round(viewH - modelBox.bottom),
       bands,
-      firstBand: bands[0] ?? null,
       widest: round(widest),
       furniturePicker: document.querySelectorAll('.render-gallery .spatial-furniture-tools').length,
       addFurniture: Array.from(document.querySelectorAll('.render-gallery .spatial-tb-btn'))
@@ -122,13 +119,17 @@ test.describe('the chrome of the gallery', () => {
   })
 
   test('the picture’s index sits directly under the picture', async ({ page }) => {
+    // A phone names the picture first, then lists the others; a wide row leads with the list.
+    await page.setViewportSize({ width: 1280, height: 800 })
     await openStudio(page)
     await openGallery(page)
     const gallery = await measure(page)
     // The reader's first question in a gallery is "which picture is this, and
     // what else is there". The index answers it, so it is the first band under
     // the picture and not two bands away under the figures.
-    expect(gallery.firstBand, 'the index is the first band under the picture').toBe('render-navigation')
+    expect(gallery.bands, 'the index is under the picture').toContain('render-navigation')
+    const gap = await page.evaluate(() => document.querySelector('.render-navigation')!.getBoundingClientRect().top - document.querySelector('.spatial-model')!.getBoundingClientRect().bottom)
+    expect(gap, 'nothing stands between the picture and its index').toBeLessThanOrEqual(8)
   })
 
   test('the gallery carries no editing console', async ({ page }) => {
