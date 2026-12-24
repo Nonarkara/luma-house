@@ -138,14 +138,17 @@ for (const [width, height] of [[360, 740], [768, 1024], [1160, 693]] as const) {
   test(`every handle of a selected room can be grabbed at ${width}x${height}`, async ({ page }) => {
     await open(page, width, height, 'Plan')
     await page.getByRole('button', { name: 'Select', exact: true }).click()
-    const key = page.locator('.plan-room-key button')
-    for (let index = 0; index < await key.count(); index += 1) {
-      await key.nth(index).click()
-      const buried = () => page.locator('.room.is-selected .resize-handle').evaluateAll(all => all.length === 8 ? all.filter(el => {
-        const r = el.getBoundingClientRect()
-        return el !== document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
-      }).map(el => el.className) : ['no handles'])
-      await expect.poll(buried, { message: `room ${index + 1}` }).toEqual([])
+    const key = page.locator('.plan-room-key button'), zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true })
+    for (const zoom of ['fitted', 'zoomed out']) {
+      if (zoom === 'zoomed out') while (await zoomOut.isEnabled()) await zoomOut.click()
+      for (let index = 0; index < await key.count(); index += 1) {
+        await key.nth(index).click()
+        const buried = () => page.locator('.room.is-selected .resize-handle').evaluateAll(all => all.length === 8 ? all.filter(el => {
+          const r = el.getBoundingClientRect()
+          return el !== document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+        }).map(el => el.className) : ['no handles'])
+        await expect.poll(buried, { message: `room ${index + 1} ${zoom}` }).toEqual([])
+      }
     }
     // Pulling the east wall of room 3, which has a window in its middle, moves the wall.
     await key.nth(2).click()
@@ -194,5 +197,66 @@ for (const [width, height] of [[360, 740], [390, 844], [768, 1024]] as const) {
     await page.getByLabel('Furniture in 3D', { exact: true }).selectOption({ index: 1 })
     await expect(page.getByRole('button', { name: 'Rotate furniture', exact: true })).toBeVisible()
     expect((await model.boundingBox())!.height).toBeGreaterThanOrEqual(before - 1)
+  })
+}
+
+test('beside the plan, the 3D tools take one row', async ({ page }) => {
+  await open(page, 1160, 693, 'Plan')
+  await page.getByRole('button', { name: 'Plan + 3D' }).click()
+  const tools = page.locator('.plan-split-3d .spatial-toolbar')
+  await expect(tools).toBeVisible({ timeout: 60_000 })
+  expect((await tools.boundingBox())!.height).toBeLessThanOrEqual(40)
+  // Nothing was dropped: the last tool is a scroll away.
+  await page.getByLabel('3D section cut height', { exact: true }).scrollIntoViewIfNeeded()
+  await expect(page.getByLabel('3D section cut height', { exact: true })).toBeInViewport()
+})
+
+for (const view of ['Spatial', 'Renders'] as const) {
+  test(`every 3D control on a phone is a finger tall in ${view}`, async ({ page }) => {
+    await open(page, 360, 740, view)
+    await expect(page.locator('.spatial-model')).toBeVisible({ timeout: 60_000 })
+    const small = () => page.locator('.spatial3d-shell :is(.spatial-toolbar, .spatial-bottom-bar, .render-navigation) :is(button, select)').evaluateAll(all =>
+      all.filter(el => el.getBoundingClientRect().height < 43.5).map(el => el.getAttribute('aria-label') ?? el.textContent))
+    expect(await small()).toEqual([])
+    if (view === 'Spatial') {
+      await page.getByLabel('Furniture in 3D', { exact: true }).selectOption({ index: 1 })
+      await expect(page.getByRole('button', { name: 'Rotate furniture', exact: true })).toBeVisible()
+      expect(await small()).toEqual([])
+      await page.getByRole('button', { name: 'Adjust', exact: true }).click()
+      await expect(page.getByRole('button', { name: 'Whole day', exact: true })).toBeVisible()
+      const low = await page.locator('.science-controls :is(button, summary):visible').evaluateAll(all => all.map(el => el.getBoundingClientRect()).map(r => [r.height, r.bottom]))
+      expect(Math.min(...low.map(([tall]) => tall))).toBeGreaterThanOrEqual(43.5)
+      // The last row is on screen, above the action bar.
+      expect(Math.max(...low.map(([, bottom]) => bottom))).toBeLessThanOrEqual((await page.locator('.assistant-bar').boundingBox())!.y)
+    }
+  })
+}
+
+for (const [width, height] of [[360, 740], [402, 714], [768, 1024], [1160, 693]] as const) {
+  test(`an overlap warning never moves the drawing under the finger at ${width}x${height}`, async ({ page }) => {
+    await open(page, width, height, 'Plan')
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    await page.locator('.plan-room-key button').nth(3).click()
+    const sheet = page.locator('.plan-viewport'), before = (await sheet.boundingBox())!.height
+    const grip = (await page.locator('.room.is-selected .handle-s').boundingBox())!
+    const x = grip.x + grip.width / 2, y = grip.y + grip.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, y - 40, { steps: 6 })
+    // Pulling one wall leaves the others where they were: no false overlap.
+    await expect(page.locator('.overlap-warning')).toHaveCount(0)
+    await page.mouse.up()
+    const east = (await page.locator('.room.is-selected .handle-e').boundingBox())!
+    await page.mouse.move(east.x + east.width / 2, east.y + east.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(east.x + east.width / 2 + 50, east.y + east.height / 2, { steps: 6 })
+    await expect(page.locator('.overlap-warning')).toBeVisible()
+    expect((await sheet.boundingBox())!.height, `${width}px`).toBe(before)
+    await page.mouse.up()
+    const trim = page.getByRole('button', { name: 'Trim the overlap' }), box = (await trim.boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+    await trim.click()
+    await expect(page.locator('.overlap-warning')).toHaveCount(0)
+    expect((await sheet.boundingBox())!.height, 'the result message').toBe(before)
   })
 }

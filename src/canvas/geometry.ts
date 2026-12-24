@@ -51,37 +51,20 @@ export function resizeRoom(
   dy: number,
   snapGrid: boolean,
 ): Room {
-  let { x, y, w, h } = room
+  // Only the pulled side snaps. Snapping the others moved walls nobody touched
+  // and pushed the room into its neighbours.
+  let left = room.x, right = room.x + room.w, top = room.y, bottom = room.y + room.h
+  const minW = Math.min(MIN_ROOM, room.w), minH = Math.min(MIN_ROOM, room.h)
 
-  if (handle.includes('e')) w = room.w + dx
-  if (handle.includes('w')) {
-    w = room.w - dx
-    x = room.x + dx
-  }
-  if (handle.includes('s')) h = room.h + dy
-  if (handle.includes('n')) {
-    h = room.h - dy
-    y = room.y + dy
-  }
-
-  // Prevent flipping past min size by locking the opposite edge.
-  if (w < MIN_ROOM) {
-    if (handle.includes('w')) x = room.x + room.w - MIN_ROOM
-    w = MIN_ROOM
-  }
-  if (h < MIN_ROOM) {
-    if (handle.includes('n')) y = room.y + room.h - MIN_ROOM
-    h = MIN_ROOM
-  }
+  if (handle.includes('e')) right = Math.max(left + minW, Math.min(100, snap(right + dx, snapGrid)))
+  if (handle.includes('w')) left = Math.min(right - minW, Math.max(0, snap(left + dx, snapGrid)))
+  if (handle.includes('s')) bottom = Math.max(top + minH, Math.min(100, snap(bottom + dy, snapGrid)))
+  if (handle.includes('n')) top = Math.min(bottom - minH, Math.max(0, snap(top + dy, snapGrid)))
 
   return {
-    ...room,
-    ...clampRoom({
-      x: snap(x, snapGrid),
-      y: snap(y, snapGrid),
-      w: snap(w, snapGrid),
-      h: snap(h, snapGrid),
-    }),
+    ...room, x: left, y: top,
+    w: /[ew]/.test(handle) ? right - left : room.w,
+    h: /[ns]/.test(handle) ? bottom - top : room.h,
   }
 }
 

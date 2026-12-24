@@ -29,6 +29,16 @@ describe('geometry', () => {
     expect(next.y).toBe(30)
   })
 
+  it('moves only the side that is pulled, even off the grid', () => {
+    const room = { ...base, x: 18.75, y: 46.43, w: 28, h: 32.14 }
+    const south = resizeRoom(room, 's', 0, -5, true)
+    expect(south).toMatchObject({ x: 18.75, y: 46.43, w: 28 })
+    expect(south.h).toBeLessThan(room.h)
+    const west = resizeRoom(room, 'w', 5, 0, true)
+    expect(west).toMatchObject({ y: 46.43, h: 32.14 })
+    expect(west.x + west.w).toBeCloseTo(46.75, 9)
+  })
+
   it('scales from center and clamps', () => {
     const next = scaleRoomFromCenter(base, 2, false)
     const clamped = clampRoom({ x: next.x, y: next.y, w: next.w, h: next.h })

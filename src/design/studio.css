@@ -451,10 +451,11 @@ body { overflow-y: auto; }
    cut their labels — "Live sun + hea" and "65%" — which is the same defect
    as a clipped label, only with a dark box over it instead of an edge.
 
-   So on a phone the message floats over the drawing's own bottom margin: it
+   A tablet's band is short of room for a long message, which made it taller.
+   So below 1000px the message floats over the drawing's own bottom margin: it
    covers no control, cuts no text, and the drawing's box does not move. It
    is still inside the drawing stage, and it still never takes a click. */
-@media (max-width: 700px) {
+@media (max-width: 999px) {
   .is-plan > .toast {
     grid-row: 2;
     align-self: end;
@@ -1619,9 +1620,6 @@ body { overflow-y: auto; }
 @media (min-width: 1100px) {
   /* No rooms, no room key: the empty sheet is centred on the whole space. */
   .app-shell .canvas-frame.is-plan:not(.is-split):not(:has(.plan-room-key)) { grid-template-columns: minmax(0, 1fr) 0; }
-  /* Beside the plan the 3D is narrow and tall, so its tools wrap into view. */
-  .plan-split-3d .spatial3d-shell .spatial-toolbar { flex-wrap: wrap; overflow: visible; }
-  .plan-split-3d .spatial3d-shell .spatial-toolbar > div { flex: 0 1 auto; flex-wrap: wrap; }
 }
 @media (min-width: 1100px) and (max-width: 1159px) {
   .spatial-bottom > .science-dock .science-controls > .sun-scrubber { width: 120px; }
@@ -1703,4 +1701,48 @@ body { overflow-y: auto; }
 }
 @media (max-width: 374px) {
   .spatial-bottom > .science-dock .science-metric > svg { display: none; }
+}
+@media (max-width: 720px) {
+  /* Every 3D control is a finger tall. The space comes from the words under the
+     model: the wall buttons join the furniture's row, the facts run full width
+     and the routine orbit hint goes. A note about a limit always stays. */
+  .spatial3d-shell .spatial-tb-btn,
+  .spatial-furniture-tools :is(button, select),
+  .spatial-bottom-bar .spatial-furniture-tools select,
+  .spatial3d-shell .study-launchers button { min-height: 44px; height: 44px; }
+  .spatial3d-shell .spatial-toolbar { padding-block: 0; }
+  .spatial-wall-height button { width: 44px; height: 44px; }
+  .render-navigation button { min-height: 44px; }
+  .spatial-bottom-bar > .spatial-wall-height { width: 94px; gap: 0 4px; }
+  .spatial-wall-height > span { flex: 0 0 100%; text-align: center; }
+  .spatial-bottom-bar:has(.spatial-furniture-tools button) .spatial-sun-hud small { display: none; }
+  .spatial3d-shell .spatial-bottom-bar:has(.spatial-furniture-tools button) .spatial-sun-hud strong { font-size: var(--font-note); line-height: 1.2; }
+  .spatial-bottom-bar:has(.spatial-furniture-tools button) { padding-block: 2px; }
+  .spatial3d-shell.is-picture .spatial-picture-note { display: none; }
+  .spatial-furniture-tools { padding: 0; }
+  .spatial-furniture-tools select { width: 100px; }
+  .spatial-bottom-bar .spatial-orbit-note.is-routine { display: none; }
+}
+/* The overlap warning shares the instruction's row. As a row of its own it
+   appeared in the middle of a drag and shrank the drawing under the finger. */
+.app-shell .is-plan > .overlap-warning { grid-row: 5; grid-column: 1; justify-self: end; align-self: stretch; z-index: 16; margin: 1px 0 0; padding: 0 8px; border: 0; background: var(--studio-sheet); flex-wrap: nowrap; white-space: nowrap; font-size: var(--font-note); }
+.app-shell .is-plan.is-split > .overlap-warning { grid-column: 1 / span 2; }
+.app-shell .is-plan > .overlap-warning .overlap-trim { position: relative; min-height: 0; height: 22px; padding-block: 0; }
+/* Finger room without a taller row. */
+.overlap-trim::after { content: ''; position: absolute; inset: -5px 0; }
+@media (max-width: 999px) {
+  .app-shell .is-plan > .overlap-warning { grid-column: 1 / -1; justify-self: stretch; justify-content: space-between; }
+}
+/* In a small room a side's grip keeps the middle half of its wall, above the
+   corners, so all eight can still be told apart when zoomed out. */
+.app-shell .plan-canvas :is(.handle-n, .handle-s) { width: min(calc(44 * var(--px)), 50%); z-index: 11; }
+.app-shell .plan-canvas :is(.handle-e, .handle-w) { height: min(calc(44 * var(--px)), 50%); z-index: 11; }
+@media (max-width: 720px) {
+  .app-shell .is-plan > .overlap-warning { gap: 6px; padding: 0 4px 0 8px; }
+  .app-shell .is-plan > .overlap-warning .overlap-trim { padding-inline: 6px; }
+  .overlap-trim::after { inset: -4px 0 -8px; }
+  .science-controls :is(.sun-play, .science-seasons button, .outside-temperature, .outside-temperature input, .science-method summary) { height: 44px; min-height: 44px; }
+  /* The open time controls need the caption's lines; the sun line stays. */
+  .spatial-bottom:has(.science-dock.is-mobile-expanded) .spatial-sun-hud small { display: none; }
+  .science-dock.is-mobile-expanded .science-controls { gap: 2px 10px; padding-block: 3px; }
 }

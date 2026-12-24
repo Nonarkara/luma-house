@@ -831,6 +831,16 @@ Guard: `e2e/short-window.spec.ts`; all six fail on the previous build.
   desk under the window was untappable on a phone), room numbers and room
   handles keep their size at every zoom, a selected room's handles stand above
   windows and furniture (its second look found three walls that could not be pulled), and 3D furniture selection no longer
-  shortens the phone model. Left: the 1160 px Plan + 3D toolbar takes three
-  rows, and the dense 3D controls stay 32 px on phones (§11.12 dense groups).
+  shortens the phone model. Its two leftovers were closed on 2026-12-24:
+  the Plan + 3D toolbar is one scrolling row like every other 3D toolbar, and
+  every 3D control on a phone is 44 px high.
+- 2026-12-24, found with a finger in iOS Safari (simulator): pulling one wall
+  also snapped the room's other walls to the grid, which made false overlaps,
+  and the overlap warning then opened a row that shrank the drawing mid-drag.
+  `resizeRoom` now moves only the pulled side; the warning shares the hint row.
+  Second look by the reviewer, also fixed: a side's grip keeps the middle half
+  of its wall above the corners (buried when zoomed out), the sun controls
+  behind Adjust are 44 px, and a long message no longer grows a tablet's band.
+  Known: a wall within 25 cm of a neighbour's line is pulled back onto it, so
+  a room can refuse the last few centimetres; type the size instead.
 Pictures: `docs/evidence/short-window/`.

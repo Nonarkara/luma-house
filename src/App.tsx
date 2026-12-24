@@ -2010,7 +2010,7 @@ function App() {
             )}
             {view === 'plan' && overlaps.size > 0 && (
               <div className="overlap-warning" role="alert">
-                <span>Rooms overlap — floor area is double-counted and climate analysis is unreliable</span>
+                <span>Rooms overlap: area is counted twice</span>
                 <button type="button" className="overlap-trim" onClick={trimOverlapsNow}>
                   <Scissors /> Trim the overlap
                 </button>
