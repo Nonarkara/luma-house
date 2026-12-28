@@ -71,9 +71,9 @@ function MassingFrame({
           />
         </g>
       ))}
-      {openings.map((marker, index) => (
+      {openings.map((marker) => (
         <circle
-          key={index}
+          key={marker.id}
           cx={marker.point.x}
           cy={marker.point.y}
           r={marker.type === 'window' ? 3.6 : 2.6}

@@ -42,10 +42,10 @@ export function wallParts(room: Room, compass: Compass, plan: PlanState): WallPa
     const gaps = cuts.filter(c => c.start < midpoint && c.end > midpoint && c.head > c.sill).sort((c, d) => c.sill - d.sill)
     let bottom = 0
     for (const gap of gaps) {
-      add(`span-${i}-${bottom}`, a, b - a, bottom, Math.max(0, gap.sill - bottom))
+      add(`${room.id}-${compass}-span-${i}-${bottom}`, a, b - a, bottom, Math.max(0, gap.sill - bottom))
       bottom = Math.max(bottom, gap.head)
     }
-    add(`span-${i}-${bottom}`, a, b - a, bottom, height - bottom)
+    add(`${room.id}-${compass}-span-${i}-${bottom}`, a, b - a, bottom, height - bottom)
   }
   return parts
 }

@@ -8,14 +8,15 @@ import { SectionDrawing } from './StudySheet'
 
 export function ShadowPlan({ plan, scale, sun, depth }: { plan: PlanState; scale: number; sun: SeasonalSun; depth: number }) {
   const id = useId(), site = siteOf(plan), k = 1000 / scale, width = site.w * k, height = site.h * k
+  const walls = studyWalls(plan)
   const point = (x: number, z: number) => `${(x + site.w / 2) * k},${(z + site.h / 2) * k}`
   return <svg className="study-shadow-plan" viewBox={`-4 -4 ${width + 8} ${height + 16}`} width={`${width + 8}mm`} height={`${height + 16}mm`} role="img" aria-label={`Wall ground shadows on ${sun.date} at 1:${scale}`}>
     <defs><clipPath id={id}><rect width={width} height={height} /></clipPath></defs>
     <rect width={width} height={height} fill="white" stroke="#68717a" strokeWidth=".18" />
     <g clipPath={`url(#${id})`}>
-      <g fill="#c3c7ca" data-shadow-polygons="true">{groundShadows(studyWalls(plan), sun).map((p, i) => <polygon key={i} points={p.map(q => point(q.x, q.z)).join(' ')} />)}</g>
+      <g fill="#c3c7ca" data-shadow-polygons="true">{groundShadows(walls, sun).map((p, i) => <polygon key={walls[i].key} points={p.map(q => point(q.x, q.z)).join(' ')} />)}</g>
       <g fill="none" stroke="#68717a" strokeWidth=".18">{plan.rooms.map(r => <rect key={r.id} x={r.x / 100 * width} y={r.y / 100 * height} width={r.w / 100 * width} height={r.h / 100 * height} />)}</g>
-      <g fill="#15202b">{planWallCuts(plan).map((p, i) => <rect key={i} x={(p.position[0] - p.size[0] / 2 + site.w / 2) * k} y={(p.position[2] - p.size[2] / 2 + site.h / 2) * k} width={p.size[0] * k} height={p.size[2] * k} />)}</g>
+      <g fill="#15202b">{planWallCuts(plan).map((p) => <rect key={p.key} x={(p.position[0] - p.size[0] / 2 + site.w / 2) * k} y={(p.position[2] - p.size[2] / 2 + site.h / 2) * k} width={p.size[0] * k} height={p.size[2] * k} />)}</g>
       <line x1="0" x2={width} y1={depth * k} y2={depth * k} stroke="#15202b" strokeWidth=".18" strokeDasharray="2 1" />
     </g>
     <GraphicScale k={k} x={0} y={height + 3} available={Math.max(8, width / 2)} />

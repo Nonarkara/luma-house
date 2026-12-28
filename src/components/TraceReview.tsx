@@ -39,7 +39,7 @@ export function TraceReview({ draft, busy, onCancel, onAccept, onRetry }: {
             <rect x={room.x} y={room.y} width={room.w} height={room.h} fill="none" stroke="var(--accent, #f59e0b)" strokeWidth="0.5" />
             <text x={room.x + 1} y={room.y + 4} fontSize="3" fill="var(--accent, #f59e0b)">{index + 1}</text>
           </g>)}
-          {draft.plan.openings.map((opening, index) => <circle key={index} cx={opening.x} cy={opening.y} r="1" fill="var(--accent, #f59e0b)" />)}
+          {draft.plan.openings.map((opening, index) => <circle key={`${opening.id || opening.type}-${opening.x}-${opening.y}-${index}`} cx={opening.x} cy={opening.y} r="1" fill="var(--accent, #f59e0b)" />)}
         </svg>}
       </div>
       <p role="status">
@@ -61,7 +61,7 @@ export function TraceReview({ draft, busy, onCancel, onAccept, onRetry }: {
         </div>
         {!calibrated && <p>Enter one measured room dimension. The calibrated field must be 1–200 m on each side.</p>}
         {calibrated && <p>Calibrated field: {calibrated.site!.w.toFixed(2)} × {calibrated.site!.h.toFixed(2)} m. Opening sizes remain assumptions until checked.</p>}
-        {issues.length > 0 && <div><strong>Needs correction in the editor</strong><ul>{issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></div>}
+        {issues.length > 0 && <div><strong>Needs correction in the editor</strong><ul>{issues.map((issue, index) => <li key={`${issue}-${index}`}>{issue}</li>)}</ul></div>}
         <label><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> I compared the trace with the source and will correct the unresolved geometry.</label>
       </>}
       <div className="trace-actions">

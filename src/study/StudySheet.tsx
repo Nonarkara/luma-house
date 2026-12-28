@@ -39,7 +39,7 @@ export function PlanDrawing({ plan, scale, sectionDepth }: { plan: PlanState; sc
       {plan.rooms.map(room => <rect key={room.id} x={room.x / 100 * width} y={room.y / 100 * height} width={room.w / 100 * width} height={room.h / 100 * height} stroke={room.kind === 'terrace' ? '#68717a' : 'none'} strokeDasharray={room.kind === 'terrace' ? '1 1' : undefined} />)}
     </g>
     <g fill="#15202b" data-wall-thickness-m="0.15">
-      {planWallCuts(plan).map((p, i) => <rect key={i} x={(p.position[0] - p.size[0] / 2 + site.w / 2) * k} y={(p.position[2] - p.size[2] / 2 + site.h / 2) * k} width={p.size[0] * k} height={p.size[2] * k} />)}
+      {planWallCuts(plan).map((p) => <rect key={p.key} x={(p.position[0] - p.size[0] / 2 + site.w / 2) * k} y={(p.position[2] - p.size[2] / 2 + site.h / 2) * k} width={p.size[0] * k} height={p.size[2] * k} />)}
     </g>
     <g fill="#f2f2ee" stroke="#68717a" strokeWidth="0.18">
       {plan.furniture.map(f => { const r = furnitureRectFor(f, site); return <rect key={f.id} x={r.x / 100 * width} y={r.y / 100 * height} width={r.w / 100 * width} height={r.h / 100 * height} /> })}
@@ -76,7 +76,7 @@ export function PlanDrawing({ plan, scale, sectionDepth }: { plan: PlanState; sc
         <text x={width + 20} y={-8 + index * 6.4}><title>{room.name}</title>{String(index + 1).padStart(2, '0')} / {room.name.length > 21 ? `${room.name.slice(0, 20)}…` : room.name}</text>
         <text x={width + 20} y={-5 + index * 6.4}>{(room.w / 100 * site.w).toFixed(2)} × {(room.h / 100 * site.h).toFixed(2)} m · H {roomHeight(room).toFixed(2)}</text>
       </g>
-      return <text key={room.id} x={x} y={y} fontSize="2.3" textAnchor="middle" fill="#15202b"><title>{room.name}</title>{shown.map((line, i) => <tspan key={i} x={x} y={y + (i - (shown.length - 1) / 2) * 2.7 + 0.8}>{line}</tspan>)}</text>
+      return <text key={room.id} x={x} y={y} fontSize="2.3" textAnchor="middle" fill="#15202b"><title>{room.name}</title>{shown.map((line, i) => <tspan key={`${room.id}-${line}-${i}`} x={x} y={y + (i - (shown.length - 1) / 2) * 2.7 + 0.8}>{line}</tspan>)}</text>
     })}
     <line x1="-4" x2={width + 4} y1={sectionDepth * k} y2={sectionDepth * k} stroke="#15202b" strokeWidth="0.18" strokeDasharray="2 1" />
     {[-4, width + 4].map(x => <g key={x} transform={`translate(${x} ${sectionDepth * k})`} fill="#15202b"><path d="M -1 2 L 0 4 L 1 2 Z" /><text x="0" y="-1.5" textAnchor="middle" fontSize="2.5">A</text></g>)}
@@ -102,7 +102,7 @@ export function SectionDrawing({ plan, scale, depth, sunVector }: { plan: PlanSt
       const b = roomBounds(r, site)
       return <rect key={r.id} x={(b.minX + site.w / 2) * k} y={(max - FLOOR_M) * k} width={b.width * k} height={FLOOR_M * k} fill="#15202b" />
     })}
-    {parts.map((p, i) => <rect key={i} x={(p.position[0] - p.size[0] / 2 + site.w / 2) * k} y={(max - p.position[1] - p.size[1] / 2) * k} width={p.size[0] * k} height={p.size[1] * k} fill="#15202b" />)}
+    {parts.map((p) => <rect key={p.key} x={(p.position[0] - p.size[0] / 2 + site.w / 2) * k} y={(max - p.position[1] - p.size[1] / 2) * k} width={p.size[0] * k} height={p.size[1] * k} fill="#15202b" />)}
     {sunVector && sunVector.y > 0 && <g stroke="#68717a" strokeWidth="0.25" fill="#68717a" aria-label="Sun direction projected onto east-west section; arrows are outside the building">
       {[.25, .5, .75].map(f => {
         const norm = Math.hypot(sunVector.x, sunVector.y), dx = -sunVector.x / norm * 7, dy = sunVector.y / norm * 7

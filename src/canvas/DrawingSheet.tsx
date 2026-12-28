@@ -166,7 +166,7 @@ function OpeningDressing({
         {Array.from({ length: bands - 1 }, (_, index) => {
           const t = (index + 1) / bands
           const yy = y + h * (1 - t)
-          return <line key={index} x1={x + 1.5} y1={yy} x2={x + w - 1.5} y2={yy} stroke={style.ink} strokeWidth={style.thinWidth} />
+          return <line key={`louver-${yy.toFixed(2)}`} x1={x + 1.5} y1={yy} x2={x + w - 1.5} y2={yy} stroke={style.ink} strokeWidth={style.thinWidth} />
         })}
       </g>
     )
@@ -178,7 +178,7 @@ function OpeningDressing({
       <g>
         {Array.from({ length: panes - 1 }, (_, index) => {
           const xx = x + (w * (index + 1)) / panes
-          return <line key={index} x1={xx} y1={y} x2={xx} y2={y + h} stroke={style.accent} strokeWidth={style.thinWidth} />
+          return <line key={`muntin-${xx.toFixed(2)}`} x1={xx} y1={y} x2={xx} y2={y + h} stroke={style.accent} strokeWidth={style.thinWidth} />
         })}
       </g>
     )
@@ -597,10 +597,10 @@ export function DrawingSheet({ plan, styleId }: { plan: PlanState; styleId: Draw
             return (
               <g key={room.id}>
                 <rect data-sheet-plan-room={room.id} x={x} y={y} width={w} height={h} fill={style.roomFill[room.kind]} />
-                {style.diamond && diamondLines(room).map((line, index) => {
+                {style.diamond && diamondLines(room).map((line) => {
                   const a = planFit.p(line[0][0], line[0][1])
                   const b = planFit.p(line[1][0], line[1][1])
-                  return <line key={index} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={style.accent} strokeWidth={style.thinWidth} opacity={0.55} />
+                  return <line key={`grid-${a.x.toFixed(1)}-${a.y.toFixed(1)}-${b.x.toFixed(1)}-${b.y.toFixed(1)}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={style.accent} strokeWidth={style.thinWidth} opacity={0.55} />
                 })}
               </g>
             )
@@ -661,8 +661,8 @@ export function DrawingSheet({ plan, styleId }: { plan: PlanState; styleId: Draw
                 strokeWidth={style.profileWidth}
                 strokeDasharray="7 4"
               />
-              {[planFit.p(sheet.section.x1, sheet.section.y1), planFit.p(sheet.section.x2, sheet.section.y2)].map((point, index) => (
-                <g key={index}>
+              {[planFit.p(sheet.section.x1, sheet.section.y1), planFit.p(sheet.section.x2, sheet.section.y2)].map((point) => (
+                <g key={`sec-marker-${point.x.toFixed(1)}-${point.y.toFixed(1)}`}>
                   <circle cx={point.x} cy={point.y} r={8} fill={style.paper} stroke={style.cut} strokeWidth={style.profileWidth} />
                   <text x={point.x} y={point.y + 3} textAnchor="middle" fill={style.cut} fontFamily={style.font} fontSize={9}>A</text>
                 </g>
@@ -781,10 +781,10 @@ function GridLines({ sheet, map, style }: { sheet: DrawingSheet; map: (x: number
   for (let y = Math.ceil(minY / step) * step; y <= maxY + 1e-6; y += step) lines.push([[minX, y], [maxX, y]])
   return (
     <g>
-      {lines.map((line, index) => {
+      {lines.map((line) => {
         const a = map(line[0][0], line[0][1])
         const b = map(line[1][0], line[1][1])
-        return <line key={index} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={style.accent} strokeWidth={0.4} opacity={0.35} />
+        return <line key={`axon-grid-${a.x.toFixed(1)}-${a.y.toFixed(1)}-${b.x.toFixed(1)}-${b.y.toFixed(1)}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={style.accent} strokeWidth={0.4} opacity={0.35} />
       })}
     </g>
   )

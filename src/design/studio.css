@@ -1129,7 +1129,7 @@ body { overflow-y: auto; }
 /* Recovery sheet. A render crash must never leave a blank page, and the
    drawing it was showing is still in this browser. */
 .app-failed {
-  position: fixed; inset: 0; z-index: 2000;
+  position: fixed; inset: 0; z-index: 1200;
   display: grid; place-items: center;
   padding: 24px;
   background: var(--studio-paper); color: var(--studio-ink);

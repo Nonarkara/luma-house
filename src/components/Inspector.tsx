@@ -887,7 +887,7 @@ export const Inspector = React.memo(function Inspector({
                   <p className="design-note"><strong>Ventilation:</strong> {current.defaults.ventilationStrategy}</p>
                   <p className="design-note"><strong>Eave depth:</strong> {current.defaults.recommendedEaveDepthM.toFixed(1)} m on south + west</p>
                   <ul className="design-notes-list">
-                    {current.designNotes.map((note, i) => <li key={i}>{note}</li>)}
+                    {current.designNotes.map((note) => <li key={note}>{note}</li>)}
                   </ul>
                 </>
               )

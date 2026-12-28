@@ -18,7 +18,7 @@ export function DimensionChain({ stops, k, offset, vertical = false, overall = f
 export function GraphicScale({ k, x, y, available }: { k: number; x: number; y: number; available: number }) {
   const length = [10, 5, 2, 1, .5, .2, .1].find(n => n * k <= available) ?? .1
   return <g transform={`translate(${x} ${y})`} aria-label={`Graphic scale, ${length} metres`}>
-    {[0, 1, 2, 3].map(i => <rect key={i} x={i * length * k / 4} y="0" width={length * k / 4} height="1.2" stroke="#15202b" strokeWidth="0.18" fill={i % 2 ? 'white' : '#15202b'} />)}
+    {[0, 1, 2, 3].map(seg => <rect key={`scale-${seg}`} x={seg * length * k / 4} y="0" width={length * k / 4} height="1.2" stroke="#15202b" strokeWidth="0.18" fill={seg % 2 ? 'white' : '#15202b'} />)}
     <text y="4" fontSize="2.3" fill="#15202b">0</text><text x={length * k} y="4" fontSize="2.3" textAnchor="end" fill="#15202b">{length} m</text>
   </g>
 }

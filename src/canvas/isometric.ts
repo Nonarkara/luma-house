@@ -100,10 +100,11 @@ export function siteFootprint(scale = 18, site?: SiteSpec): IsoPoint[] {
   ]
 }
 
-export function openingMarkers(openings: Opening[], scale = 18, site?: SiteSpec): Array<{ point: IsoPoint; type: Opening['type'] }> {
+export function openingMarkers(openings: Opening[], scale = 18, site?: SiteSpec): Array<{ id: string; point: IsoPoint; type: Opening['type'] }> {
   return openings.map((opening) => {
     const { mx, my } = toMeters(opening.x, opening.y, site)
     return {
+      id: opening.id,
       type: opening.type,
       point: projectIso(mx, my, WALL_HEIGHT_M * 0.45, scale),
     }

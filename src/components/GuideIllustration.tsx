@@ -98,7 +98,7 @@ export function GuideIllustration() {
       </g>
       return <g key={item.id}>
         <Block x={x} y={y} width={fw} depth={fd} height={0.1} base={0.7} />
-        {[[x + 0.08, y + 0.08], [x + fw - 0.08, y + 0.08], [x + fw - 0.08, y + fd - 0.08], [x + 0.08, y + fd - 0.08]].map(([a, b], i) => <path key={i} d={`M${p(a, b, 0)}L${p(a, b, 0.7)}`} className="guide-detail" />)}
+        {[[x + 0.08, y + 0.08], [x + fw - 0.08, y + 0.08], [x + fw - 0.08, y + fd - 0.08], [x + 0.08, y + fd - 0.08]].map(([a, b]) => <path key={`leg-${a.toFixed(2)}-${b.toFixed(2)}`} d={`M${p(a, b, 0)}L${p(a, b, 0.7)}`} className="guide-detail" />)}
       </g>
     })}
 
@@ -111,7 +111,7 @@ export function GuideIllustration() {
     <path d={`M908 86L${p(w - 1.8, d + 0.6, 1.8)}M923 97L${p(w - 0.7, d + 0.6, 1.3)}`} className="guide-sun-ray" />
     <g className="guide-sun" transform="translate(932 61)">
       <circle r="19" />
-      {Array.from({ length: 8 }, (_, i) => <path key={i} transform={`rotate(${i * 45})`} d="M0 -29V-38" />)}
+      {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => <path key={`ray-${deg}`} transform={`rotate(${deg})`} d="M0 -29V-38" />)}
     </g>
     <path d="M802 113Q873 -12 990 128" className="guide-orbit" markerEnd="url(#guide-arrow)" />
 

@@ -53,62 +53,6 @@
       "scope": "file"
     },
     {
-      "key": "index-key@src/canvas/DrawingSheet.tsx",
-      "rule": "index-key",
-      "file": "src/canvas/DrawingSheet.tsx",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "index-key@src/canvas/RenderGallery.tsx",
-      "rule": "index-key",
-      "file": "src/canvas/RenderGallery.tsx",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "index-key@src/components/GuideIllustration.tsx",
-      "rule": "index-key",
-      "file": "src/components/GuideIllustration.tsx",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "index-key@src/components/Inspector.tsx",
-      "rule": "index-key",
-      "file": "src/components/Inspector.tsx",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "index-key@src/components/TraceReview.tsx",
-      "rule": "index-key",
-      "file": "src/components/TraceReview.tsx",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "index-key@src/study/DrawingAnnotations.tsx",
-      "rule": "index-key",
-      "file": "src/study/DrawingAnnotations.tsx",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "index-key@src/study/SeasonalSheet.tsx",
-      "rule": "index-key",
-      "file": "src/study/SeasonalSheet.tsx",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "index-key@src/study/StudySheet.tsx",
-      "rule": "index-key",
-      "file": "src/study/StudySheet.tsx",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
       "key": "radius-soup@src/styles.css",
       "rule": "radius-soup",
       "file": "src/styles.css",
@@ -148,13 +92,6 @@
       "rule": "type-scale",
       "file": "src/styles.css",
       "severity": "P2",
-      "scope": "file"
-    },
-    {
-      "key": "z-index-guess@src/design/studio.css",
-      "rule": "z-index-guess",
-      "file": "src/design/studio.css",
-      "severity": "P1",
       "scope": "file"
     }
   ]
