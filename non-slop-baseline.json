@@ -25,13 +25,6 @@
       "scope": "file"
     },
     {
-      "key": "heavy-image@docs/hero-banner.png",
-      "rule": "heavy-image",
-      "file": "docs/hero-banner.png",
-      "severity": "P2",
-      "scope": "file"
-    },
-    {
       "key": "heavy-image@public/assets/shanghai-apartment-concept.png",
       "rule": "heavy-image",
       "file": "public/assets/shanghai-apartment-concept.png",

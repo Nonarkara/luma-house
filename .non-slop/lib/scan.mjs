@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { RULES, SEV_POINTS, SEV_ORDER } from "./rules.mjs";
+import { STATIC_GUIDE } from "./guide-map.mjs";
 import { loadStyle, resolveStyles, mergeStyles, inlineAllows, allowedBy, coveredByVoice, parseStyle } from "./style.mjs";
 
 export const MAX_SCAN_BYTES = 8_000_000;
@@ -11,7 +12,13 @@ const MAX_FILES = 8000;
 
 const KIND = { ".css": "css", ".scss": "css", ".sass": "css", ".less": "css", ".html": "markup", ".htm": "markup", ".vue": "markup", ".svelte": "markup", ".astro": "markup", ".jsx": "markup", ".tsx": "markup", ".js": "script", ".mjs": "script", ".cjs": "script", ".ts": "script" };
 const IMG = /\.(png|jpe?g|gif|webp|avif|bmp|tiff?)$/i, FONT = /\.(woff2?|ttf|otf|eot)$/i;
-const SKIP = new Set(["node_modules", ".git", "dist", "build", "out", ".next", ".nuxt", ".svelte-kit", ".output", "coverage", "vendor", ".turbo", ".vercel", ".cache", ".non-slop", ".wrangler", "__pycache__", ".open-next"]);
+// Directories that hold code, not the interface. `scripts/` and `tools/` are build and
+// audit code by convention; scanning them reads a rule file's own forbidden-phrase list
+// as marketing copy and a gate's regex as an image with no alt. (Proven on the Dao De
+// Jing reader: scripts/audit_communicative_content.mjs was reported as hype copy and
+// two gate scripts were reported as images without alt.) A repo whose UI lives in
+// scripts/ can still mark it with the `non-slop-skip-file` convention per file.
+const SKIP = new Set(["node_modules", ".git", "dist", "build", "out", ".next", ".nuxt", ".svelte-kit", ".output", "coverage", "vendor", ".turbo", ".vercel", ".cache", ".non-slop", ".wrangler", "__pycache__", ".open-next", "scripts", "tools"]);
 const EXAMPLES = new Set(["examples", "example", "fixtures", "__fixtures__", "__mocks__", "stories", ".storybook", "test", "tests"]);
 
 function deniedRealpath(real) {
@@ -107,7 +114,9 @@ export function runRules(files, style, { skipProject = false } = {}) {
       // or in the matched span. The rest of the line does not count, and a listed
       // phrase that merely contains the match does not hide a different sentence.
       if (r.cat === "copy" && coveredByVoice(st, h.sentence || "", h.phrase || h.detail || "")) continue;
-      const f = { id: r.id, sev: r.sev, cat: r.cat, scope: r.scope || "file", title: r.title, fix: r.fix, ...h };
+      // `guide` is the field-guide rule behind this instrument. A product's STYLE.md
+      // may waive either id; the coverage matrix is generated from these fields.
+      const f = { id: r.id, guide: STATIC_GUIDE[r.id] ?? null, sev: r.sev, cat: r.cat, scope: r.scope || "file", title: r.title, fix: r.fix, ...h };
       const why = allowedBy(st, inl.get(h.rel), f, h.rel);
       f.status = why ? (r.noAllow ? "ASK-OWNER" : "ALLOWED") : (r.review ? "REVIEW" : "FAIL");
       if (why) f.allowedBy = why;
@@ -157,7 +166,7 @@ export async function scanTarget(target, opts = {}) {
     const ctx = { seen: new Set(), notes: [], n: 0, capped: false };
     // The repository says what it ships; the scan reads that, not the whole disk.
     const ship = rootStat.isFile() ? null : shippedFiles(root, opts, ctx);
-    const list = opts.staged ? stagedFiles(base) : (ship || walk(base, opts, [], ctx));
+    const list = scanIgnore(root, opts.staged ? stagedFiles(base) : (ship || walk(base, opts, [], ctx)), ctx);
     note = [...ctx.notes];
     const raw = [];
     for (const abs of list) { try { raw.push(fileCtx(abs, root)); } catch (e) { note.push(`skipped ${abs} (${e.message})`); } }
@@ -241,6 +250,49 @@ export function readBaseline(file) {
   try { j = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
   if (!j || !Array.isArray(j.entries)) return null;
   return { keys: new Set(j.entries.map((e) => (typeof e === "string" ? e : e.key)).filter(Boolean)), file, created: j.created, note: j.note };
+}
+
+/**
+ * TRACKED, BUT NOT THE PRODUCT.
+ *
+ * A repository commits evidence next to its product: screenshots of the last
+ * audit, probe output. Git ships them, so the .gitignore answer above keeps
+ * them, and the scan then judged 37 audit screenshots as heavy product images
+ * -- and a STYLE.md waiver written for the artwork silently covered them.
+ * `.non-slop-ignore` (in the scan root or the git top, gitignore-style lines:
+ * `dir/`, `*`, `**`, `#` comments) names those paths. Each exclusion is
+ * counted in the notes, never silent.
+ */
+function scanIgnore(root, list, ctx) {
+  let top = root;
+  try { top = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || root; } catch { /* not a repo */ }
+  const rules = [];
+  for (const dir of new Set([fs.realpathSync(root), fs.realpathSync(top)])) {
+    let txt; try { txt = fs.readFileSync(path.join(dir, ".non-slop-ignore"), "utf8"); } catch { continue; }
+    for (let line of txt.split("\n")) {
+      line = line.trim();
+      if (!line || line.startsWith("#")) continue;
+      // Negation and character classes are not supported: say so, never guess.
+      if (line.startsWith("!") || /[[\]]/.test(line)) { ctx.notes.push(`.non-slop-ignore: unsupported pattern ignored: ${line}`); continue; }
+      const dirOnly = line.endsWith("/");
+      const body = line.replace(/\/$/, "");
+      // As in gitignore: a pattern with no inner slash matches at any depth;
+      // one with a slash (or a leading one) is anchored to the file's folder.
+      const anchored = body.includes("/");
+      const src = body.replace(/^\//, "").split(/(\*\*\/?|\*|\?)/).map((t) => t === "**/" ? "(?:.*/)?" : t === "**" ? ".*" : t === "*" ? "[^/]*" : t === "?" ? "[^/]" : t.replace(/[.+^${}()|\\]/g, "\\$&")).join("");
+      rules.push({ dir, re: new RegExp(`^${anchored ? "" : "(?:.*/)?"}${src}${dirOnly ? "/" : "(?:/|$)"}`) });
+    }
+  }
+  if (!rules.length) return list;
+  let n = 0;
+  const keep = list.filter((abs) => {
+    let real; try { real = fs.realpathSync(abs); } catch { real = abs; }
+    const hit = rules.some(({ dir, re }) => { const rel = path.relative(dir, real).split(path.sep).join("/"); return !rel.startsWith("..") && re.test(rel); });
+    if (hit) n++;
+    return !hit;
+  });
+  if (n) ctx.notes.push(`${n} file(s) left out by .non-slop-ignore`);
+  return keep;
 }
 
 function stagedFiles(root) {

@@ -69,8 +69,8 @@ export const WelcomeGate = React.memo(function WelcomeGate({
         <section className="guide-hero">
           <div className="guide-lede">
             <p className="guide-eyebrow">A spatial study system</p>
-            <h1 id="welcome-title" ref={title} tabIndex={-1}>A home, from the first line.</h1>
-            <p id="guide-lead" className="guide-lead">
+            <h1 id="welcome-title" ref={title} tabIndex={-1} data-rank="1">A home, from the first line.</h1>
+            <p id="guide-lead" className="guide-lead" data-rank="2">
               Draw a plan on a napkin, give it one real measurement, then move the sun across your own
               floor. Every number here is meant to be argued with.
             </p>
@@ -96,8 +96,8 @@ export const WelcomeGate = React.memo(function WelcomeGate({
 
         <section className="guide-choices" aria-label="Enter the studio">
           <div className="guide-entry">
-            {hasDrawing && <button type="button" className="guide-secondary" onClick={onContinue}>Continue your drawing <span aria-hidden="true">→</span></button>}
-            <button type="button" className={hasDrawing ? 'guide-secondary' : 'guide-primary'} onClick={onStart}>Start from a blank page <span aria-hidden="true">→</span></button>
+            {hasDrawing && <button type="button" className="guide-secondary" data-rank="3" onClick={onContinue}>Continue your drawing <span aria-hidden="true">→</span></button>}
+            <button type="button" className={hasDrawing ? 'guide-secondary' : 'guide-primary'} data-rank={hasDrawing ? undefined : '3'} onClick={onStart}>Start from a blank page <span aria-hidden="true">→</span></button>
             <button type="button" className="guide-sample" onClick={onSkip}>Explore the 50 m² sample</button>
           </div>
           <p className="guide-storage">Drawings stay in this browser. Use Share to move one. 3D, sunlight and study sheets run locally; AI photo tracing is optional.</p>

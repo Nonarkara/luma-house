@@ -54,6 +54,10 @@ export function inPageMetrics() {
   const fontSizes = new Map(), radii = new Map(); const colorArea = { purple: 0, painted: 0 }; const hues = new Map(); let twHits = 0, colorSamples = 0, oklch = 0;
   let slopHits = 0; const spacing = new Set(), zIdx = new Set();
   const fams = new Map();
+  // Per-script census (guide O22 / 18.9). The Latin voice is judged against the banned
+  // list; Thai and Chinese faces are coverage, not voice, and a Thai page whose text
+  // is set in a Thai face is not a page with a default font.
+  const famsLatin = new Map(), famsThai = new Map(), famsCJK = new Map();
   for (const el of els) {
     if (el.closest('svg') && el.tagName !== 'svg') continue;
     const r = el.getBoundingClientRect();
@@ -65,6 +69,9 @@ export function inPageMetrics() {
     if (directText && !im) {
       const fs = Math.round(parseFloat(cs.fontSize) * 2) / 2; fontSizes.set(fs, (fontSizes.get(fs) || 0) + directText.length);
       const fam = cs.fontFamily.split(',')[0].replace(/["']/g, '').trim().toLowerCase(); fams.set(fam, (fams.get(fam) || 0) + directText.length);
+      { const th = /[\u0E00-\u0E7F]/.test(directText), cjk = /[\u3400-\u9FFF\uF900-\uFAFF]/.test(directText), lat = /[A-Za-z]/.test(directText);
+        const m = th ? famsThai : cjk ? famsCJK : lat ? famsLatin : null;
+        if (m) m.set(fam, (m.get(fam) || 0) + directText.length); }
       if (cs.textTransform === 'uppercase' && parseFloat(cs.letterSpacing) > 0.04 * parseFloat(cs.fontSize) && directText.length < 40) eyebrows++;
       const tc = parseC(cs.color); if (tc) { colorSamples++; if (TW.has(hex(tc))) twHits++; if (SLOP_DEFAULTS.has(hex(tc))) slopHits++; const [h, s, l] = hsl(tc); if (s > .4 && l > .2 && l < .85) { const b = Math.round(h / 30) % 12; hues.set(b, (hues.get(b) || 0) + 1); } }
       if (cs.color.includes('oklch') || cs.color.includes('oklab')) oklch++;
@@ -132,6 +139,11 @@ export function inPageMetrics() {
     // line length (em) for prose blocks
     const blk = pe.closest('p,li,dd,blockquote,div,span,td'); if (blk && !paraSeen.has(blk) && (blk.innerText || '').length > 120) {
       paraSeen.add(blk); const fsz = parseFloat(getComputedStyle(blk).fontSize) || 16;
+      // The measure rule is about the *reading* column. A 10px tracked label is 100em
+      // wide and still reads as one line; only body-size prose carries a measure.
+      // (Proven on the Dao De Jing reader: p.origin-meta at 10px/1012px was the only
+      // "long line" on the page, and it is a metadata label, not prose.)
+      if (fsz < 14) continue;
       const r2 = document.createRange(); r2.selectNodeContents(blk); const lr = [...r2.getClientRects()]; const byLine = new Map();
       for (const q of lr) { const k = Math.round(q.top / 4); const o = byLine.get(k) || [1e9, -1e9]; o[0] = Math.min(o[0], q.left); o[1] = Math.max(o[1], q.right); byLine.set(k, o); }
       const ls = [...byLine.values()].filter(o => o[1] - o[0] <= VW).map(o => (o[1] - o[0]) / fsz); if (ls.length >= 2) { const cpl = (blk.innerText || '').length / ls.length; lines.push({ em: Math.max(...ls), cpl }); }
@@ -213,7 +225,11 @@ export function inPageMetrics() {
   out.stretchedShareOfSmallBoxes = cand.length ? +(out.stretchedTotal / cand.length).toFixed(2) : 0; out.smallBoxesTested = cand.length;
   // modal / wall on load
   let modal = false;
-  for (const e of document.querySelectorAll('body *')) { const cs = getComputedStyle(e); if (cs.position !== 'fixed' && cs.position !== 'absolute') continue; const r = e.getBoundingClientRect(); if (r.width * r.height < VA * 0.85) continue; const c = parseC(cs.backgroundColor); if ((c && c[3] >= 0.2 && c[3] <= 0.97 && !inMap(e)) || (cs.backdropFilter && cs.backdropFilter.includes('blur'))) { modal = true; break; } }
+  // Painted means painted. A scrim that is closed still has a full-viewport bounding
+  // box, so without this test every closed overlay reads as a wall on load.
+  // (Proven on the Dao De Jing reader: index/notes/chars/checkin scrims at opacity 0.)
+  const painted = (e) => { const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false; const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < VH && r.right > 0 && r.left < VW; };
+  for (const e of document.querySelectorAll('body *')) { const cs = getComputedStyle(e); if (cs.position !== 'fixed' && cs.position !== 'absolute') continue; const r = e.getBoundingClientRect(); if (r.width * r.height < VA * 0.85) continue; if (!painted(e)) continue; const c = parseC(cs.backgroundColor); if ((c && c[3] >= 0.2 && c[3] <= 0.97 && !inMap(e)) || (cs.backdropFilter && cs.backdropFilter.includes('blur'))) { modal = true; break; } }
   if (!modal) for (const e of document.querySelectorAll('dialog[open],[role=dialog],[aria-modal=true]')) { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); if (cs.display !== 'none' && cs.visibility !== 'hidden' && r.width * r.height > VA * 0.12 && clipV(r) > 0) { modal = true; break; } }
   out.modalOnLoad = modal;
   // content column width (phone layout on a desktop?)
@@ -255,19 +271,47 @@ export function inPageMetrics() {
   }
   out.containerMaxWidths = containerWidths.size;
   out.containerWidthValues = [...containerWidths].sort((a, b) => a - b).slice(0, 6);
-  // SP-03 the content loop: two sections that say the same words. Character 3-gram
-  // containment, not word overlap, so Thai and Chinese work — "200 words" means nothing
-  // in a script that does not put spaces between words. Substantial is either 180
-  // whitespace-words (spaced scripts) or 350 characters (Thai/CJK).
-  { const secs = [...document.querySelectorAll('section')].filter(s => (s.innerText || '').trim().length >= 120);
-    const grams = (t) => { const s = t.replace(/\s+/g, ' ').trim().toLowerCase(); const g = new Set(); for (let i = 0; i + 3 <= s.length; i++) g.add(s.slice(i, i + 3)); return g; };
+  // SP-03 the content loop: two sections that say the same words. The measure is
+  // script-aware: word trigrams where the script separates words, character
+  // 3-grams for Thai/CJK, where "200 words" means nothing.
+  //
+  // Character 3-grams alone cannot carry the rule on Latin text: containment is
+  // normalised by the smaller side, and a short English sentence shares most of
+  // its character trigrams with any long English text. Measured on the Dao De
+  // Jing reader (5 December 2026): a chapter's 131-character summary scored 0.83
+  // against an unrelated chapter's 4,528-character reading — 88 of its 106
+  // character trigrams, nearly all of them common letter sequences like "sta" and
+  // " t ". Word trigrams separate the two cases: a repeated passage still scores
+  // 1.0, a common phrase does not.
+  { const paintedSec = (s) => { const cs = getComputedStyle(s); if (cs.display === 'none' || cs.visibility === 'hidden') return false; const r = s.getBoundingClientRect(); return r.width > 1 && r.height > 1; };
+    const secs = [...document.querySelectorAll('section')].filter(s => (s.innerText || '').trim().length >= 120 && paintedSec(s));
+    const CJK = /[\u0E00-\u0E7F\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/;
+    const grams = (t) => { const s = t.replace(/\s+/g, ' ').trim().toLowerCase(); const g = new Set();
+      const w = s.split(' ').filter(Boolean);
+      // Fewer than three words: there is no word trigram to take, so fall back to
+      // character trigrams (one-word headings, CJK, Thai).
+      if (CJK.test(s) || w.length < 3) { for (let i = 0; i + 3 <= s.length; i++) g.add(s.slice(i, i + 3)); }
+      else { for (let i = 0; i + 3 <= w.length; i++) g.add(w.slice(i, i + 3).join(' ')); }
+      return g; };
     const texts = secs.map(s => (s.innerText || '').replace(/\s+/g, ' ').trim().toLowerCase());
     let dupes = 0; let severe = 0; const dupExamples = [];
     for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
+      // A section nested inside another one is contained by it by definition; that is
+      // structure, not repeated content (guide 6.4 / 15). Comparing them makes every
+      // panel of a document look like a duplicate of the page that holds it.
+      if (secs[i].contains(secs[j]) || secs[j].contains(secs[i])) continue;
       const A = grams(texts[i]), B = grams(texts[j]);
       if (!A.size || !B.size) continue;
       let inter = 0; for (const g of A) if (B.has(g)) inter++;
-      const containment = inter / Math.min(A.size, B.size);
+      // Normalise by the LARGER side, not the smaller. Two sections that say the
+      // same words are of comparable size; a short section whose phrase also
+      // appears inside a long one is a quote, not a content loop. Measured on the
+      // Dao De Jing reader (5 December 2026): a 20-word closing panel scored 0.92
+      // against a 1,800-word reading panel under min-normalisation, and a
+      // 131-character chapter summary scored 0.83 against an unrelated
+      // 4,528-character reading. Under max-normalisation both fall to ~0.01, and
+      // two genuinely identical sections still score 1.0.
+      const containment = inter / Math.max(A.size, B.size);
       if (containment <= 0.8) continue;
       const words = texts[j].split(/\s+/).filter(Boolean).length;
       const chars = texts[j].length;
@@ -276,7 +320,21 @@ export function inPageMetrics() {
       if (dupExamples.length < 3) dupExamples.push({ i, j, containment: +containment.toFixed(2), substantial });
     }
     out.duplicateSections = dupes; out.duplicateSectionsSevere = severe; out.duplicateSectionExamples = dupExamples; }
-  const SLOPF = ['inter', 'poppins', 'montserrat', 'roboto', 'open sans', 'lato', 'dm sans', 'space grotesk', 'geist', 'plus jakarta sans', 'manrope', 'nunito', 'system-ui', '-apple-system', 'blinkmacsystemfont', 'segoe ui', 'arial', 'helvetica', 'sans-serif', 'ui-sans-serif', 'noto sans thai', 'ibm plex sans thai', 'sarabun', 'kanit', 'prompt'];
+  // SP-02 needs to know what kind of page it is looking at. A landing page that runs
+  // for twenty screens is a runaway; a book that runs for six hundred is a book
+  // (guide 15). The signal is the number of content units — headings whose block
+  // carries real text — not the height.
+  { const units = new Set();
+    for (const h of document.querySelectorAll('h1,h2,h3')) { if (!(h.textContent || '').trim()) continue; let n = h, host = null;
+      while (n && n !== document.body) { if ((n.innerText || '').length >= 300) { host = n; break; } n = n.parentElement; }
+      if (host) units.add(host); }
+    out.contentUnits = units.size; out.longFormDocument = units.size >= 20; }
+  // The banned Latin voice. The Thai faces are not here on purpose: guide TH-05 names
+  // Prompt, Kanit, Noto Sans Thai and IBM Plex Sans Thai as the house Thai stack, and
+  // O22 keeps coverage faces out of the Latin-voice cap. Judging a Thai page by the
+  // whole-page census flagged the house face as a default.
+  const SLOPF = ['inter', 'poppins', 'montserrat', 'roboto', 'open sans', 'lato', 'dm sans', 'space grotesk', 'geist', 'plus jakarta sans', 'manrope', 'nunito', 'system-ui', '-apple-system', 'blinkmacsystemfont', 'segoe ui', 'arial', 'helvetica', 'sans-serif', 'ui-sans-serif'];
+  const top = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]);
   Object.assign(out, {
     boxesMeasured: measured, medianFill: fills.length ? +fills.sort((a, b) => a - b)[Math.floor(fills.length / 2)].toFixed(3) : null,
     inflatedBoxes: inflated, statTilesStretched: statTiles, wideChips, tallEmptyBoxes: tallBoxes, eqHeightRows: eqRows, eqHeightStretchedCards: eqStretch,
@@ -289,7 +347,8 @@ export function inPageMetrics() {
     purpleShare: colorArea.painted ? +(colorArea.purple / colorArea.painted).toFixed(3) : 0, accentHues: [...hues.entries()].filter(([, c]) => c >= 3).length,
     tailwindDefaultShare: colorSamples ? +(twHits / colorSamples).toFixed(2) : 0, slopDefaultShare: colorSamples ? +(slopHits / colorSamples).toFixed(2) : 0,
     spacingDistinct: spacing.size, zIndexDistinct: zIdx.size, zIndexMax: zIdx.size ? Math.max(...zIdx) : 0, orphanRows, oklch, primaryFont: famTop[0]?.[0] || '', fontFamilies: famTop.filter(([, c]) => c > 50).length,
-    defaultFont: famTop[0] ? SLOPF.includes(famTop[0][0]) : false,
+    defaultFont: (() => { const lat = top(famsLatin); return lat.length ? SLOPF.includes(lat[0][0]) : false; })(),
+    primaryFontLatin: top(famsLatin)[0]?.[0] || '', primaryFontThai: top(famsThai)[0]?.[0] || '', primaryFontCJK: top(famsCJK)[0]?.[0] || '',
     placeholderHits: ph, textChars: txt.length, bodySample: txt.slice(0, 160).replace(/\s+/g, ' '), examples
   });
   // Non-Slop change: a 45–80ch prose column at body size is a reading column, not void.
@@ -412,11 +471,18 @@ export const RENDER_RULES = [
   { id: 'spacing-entropy', w: 0, desc: 'Distinct spacing values (SIGNAL — advisory: computed styles resolve clamp/%/auto, so counts run high; compare a product baseline)', test: d => (d.spacingDistinct || 0) > 20 },
   { id: 'z-index-guess', w: 1, desc: '>6 distinct page z-index values, or one above the toast layer (SP-05; vendor panes excluded)', test: d => (d.zIndexDistinct || 0) > 6 || (d.zIndexMax || 0) > 1200 },
   { id: 'duplicate-sections', w: 2, desc: 'Two sections whose 3-gram containment exceeds 0.8 (SP-03, the content loop; script-aware)', test: d => (d.duplicateSections || 0) >= 1 },
+  // The severe tier is its own rule on purpose. An allowlist names a rule id, so
+  // a pair that crosses the 0.9 & substantial bar would otherwise hide behind
+  // the allowance for the ordinary tier: the reader's practice room pairs score
+  // 0.907 and substantial, which the guide's ladder calls S0-grade, and that
+  // has to be visible in the report rather than quietly absorbed. To waive it,
+  // the waiver names this id.
+  { id: 'duplicate-sections-severe', w: 3, desc: 'Two substantial sections whose containment exceeds 0.9 — the same content twice (SP-03, the severe tier; needs its own waiver)', test: d => (d.duplicateSectionsSevere || 0) >= 1 },
   { id: 'grid-orphan', w: 1, desc: 'A grid whose last row strands a single item (SP-06: N items, N % columns = 1)', test: d => (d.orphanRows || 0) >= 1 },
   { id: 'container-drift', w: 1, desc: '>2 different section container widths (SP-09: the left edge zigzags)', test: d => (d.containerMaxWidths || 0) > 2 },
   { id: 'default-token-share', w: 0, desc: 'Share of painted colours that are AI-purple, the memorised gradient, reflex-dark or neon defaults (SIGNAL — advisory: exact hex only, oklch/lab not counted)', test: d => (d.slopDefaultShare || 0) > 0.6 },
-  { id: 'vertical-runaway', w: 1, desc: 'A marketing page over 10 viewport-heights with no map or data on the first screen (SP-02; PROPOSED, dashboards and maps are exempt)', test: d => (d.scrollHeightScreens || 0) > 10 && (d.dataShareFirstScreen || 0) < 0.4 },
-  { id: 'vertical-runaway-severe', w: 2, desc: 'A marketing page over 20 viewport-heights with no map or data on the first screen (SP-02, S0)', test: d => (d.scrollHeightScreens || 0) > 20 && (d.dataShareFirstScreen || 0) < 0.4 },
+  { id: 'vertical-runaway', w: 1, desc: 'A marketing page over 10 viewport-heights with no map or data on the first screen (SP-02; PROPOSED; dashboards, maps and long-form documents are exempt)', test: d => (d.scrollHeightScreens || 0) > 10 && (d.dataShareFirstScreen || 0) < 0.4 && !d.longFormDocument },
+  { id: 'vertical-runaway-severe', w: 2, desc: 'A marketing page over 20 viewport-heights with no map or data on the first screen (SP-02, S0; long-form documents are exempt)', test: d => (d.scrollHeightScreens || 0) > 20 && (d.dataShareFirstScreen || 0) < 0.4 && !d.longFormDocument },
 ];
 
 export async function renderUrl(target, opts = {}) {

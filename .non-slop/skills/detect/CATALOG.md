@@ -147,8 +147,9 @@ Points: ≥6 SLOP, 3–5 REVIEW. Weights and thresholds come from the Oct 2026 m
 | `spacing-entropy` | 0 | Distinct spacing values (SIGNAL — advisory: computed styles resolve clamp/%/auto, so counts run high; compare a product baseline) |
 | `z-index-guess` | 1 | >6 distinct page z-index values, or one above the toast layer (SP-05; vendor panes excluded) |
 | `duplicate-sections` | 2 | Two sections whose 3-gram containment exceeds 0.8 (SP-03, the content loop; script-aware) |
+| `duplicate-sections-severe` | 3 | Two substantial sections whose containment exceeds 0.9 — the same content twice (SP-03, the severe tier; needs its own waiver) |
 | `grid-orphan` | 1 | A grid whose last row strands a single item (SP-06: N items, N % columns = 1) |
 | `container-drift` | 1 | >2 different section container widths (SP-09: the left edge zigzags) |
 | `default-token-share` | 0 | Share of painted colours that are AI-purple, the memorised gradient, reflex-dark or neon defaults (SIGNAL — advisory: exact hex only, oklch/lab not counted) |
-| `vertical-runaway` | 1 | A marketing page over 10 viewport-heights with no map or data on the first screen (SP-02; PROPOSED, dashboards and maps are exempt) |
-| `vertical-runaway-severe` | 2 | A marketing page over 20 viewport-heights with no map or data on the first screen (SP-02, S0) |
+| `vertical-runaway` | 1 | A marketing page over 10 viewport-heights with no map or data on the first screen (SP-02; PROPOSED; dashboards, maps and long-form documents are exempt) |
+| `vertical-runaway-severe` | 2 | A marketing page over 20 viewport-heights with no map or data on the first screen (SP-02, S0; long-form documents are exempt) |
