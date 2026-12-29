@@ -348,6 +348,10 @@ test.describe('the chrome of the plan view', () => {
       await openStudio(page)
       if (enlarged) await page.addStyleTag({ content: '.plan-viewport { --font-note: 24px; }' })
       const zoomOut = page.getByRole('button', { name: 'Zoom out' })
+      // The sample opens fitted to the building, above minimum zoom. Measuring
+      // before that fit lands sees Zoom out disabled and never reaches an
+      // intermediate whole-sheet step.
+      await expect(zoomOut).toBeEnabled()
       let intermediate = 0
       for (let step = 0; step <= 14; step += 1) {
         const last = await zoomOut.isDisabled()
