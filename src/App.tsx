@@ -12,7 +12,7 @@ import { LayoutPresetDialog } from './components/LayoutPresetDialog'
 import { TraceReview, type PendingTrace } from './components/TraceReview'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { updateOpeningDimensions } from './openingGeometry'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useDeferredValue } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useDeferredValue } from 'react'
 import { AppWindow, Armchair, Check, Columns2, DoorOpen, Eraser, ImagePlus, MapPin, MousePointer2, Pencil, Redo2, RotateCcw, RotateCw, Ruler, Scissors, Sun, Trash2, Undo2 } from 'lucide-react'
 import { FloorPlan } from './canvas/FloorPlan'
 import { RenderGallery } from './canvas/RenderGallery'
@@ -292,10 +292,27 @@ function App() {
     fitToContent(contentBox(fitRoomsRef.current))
     window.setTimeout(() => setFitting(false), 320)
   }, [fitToContent])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!fitRequest) return
-    const frame = requestAnimationFrame(() => fitBuilding())
-    return () => cancelAnimationFrame(frame)
+    // Fit as soon as the sheet can be measured, before the first paint when
+    // layout is already real. A deferred fit left the first visible frame at
+    // 100% with Zoom out disabled, which is the whole-sheet state the plan
+    // chrome gate must not mistake for the end of a zoom-out.
+    let cancelled = false
+    const apply = () => {
+      if (cancelled) return false
+      const view = frameRef.current?.querySelector<HTMLElement>('.plan-viewport')
+      const sheet = frameRef.current?.querySelector<HTMLElement>('.plan-canvas')
+      if (!view || !sheet || view.clientWidth < 1 || sheet.clientWidth < 1) return false
+      fitBuilding()
+      return true
+    }
+    if (apply()) return
+    const frame = requestAnimationFrame(() => { apply() })
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frame)
+    }
   }, [fitRequest, fitBuilding])
 
   const budget = useMemo(() => calculateChinaApartmentBudget(plan), [plan])
